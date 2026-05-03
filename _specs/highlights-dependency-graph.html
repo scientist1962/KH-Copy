@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Article Data Products - Conceptual Dependency Model</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f1117;
+    color: #e0e0e0;
+    padding: 40px 20px;
+    min-height: 100vh;
+  }
+  h1 { font-size: 22px; font-weight: 600; color: #fff; text-align: center; }
+  .subtitle { font-size: 13px; color: #777; text-align: center; margin: 6px 0 8px; max-width: 700px; margin-left: auto; margin-right: auto; }
+  .note { font-size: 12px; color: #666; text-align: center; margin-bottom: 36px; max-width: 700px; margin-left: auto; margin-right: auto; font-style: italic; }
+
+  .canvas {
+    position: relative;
+    width: 960px;
+    margin: 0 auto;
+  }
+  svg#arrows {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .node {
+    position: absolute;
+    border-radius: 10px;
+    padding: 12px 16px;
+    width: 200px;
+    text-align: center;
+    z-index: 2;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .node:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  .tag {
+    font-size: 9px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1.2px;
+    opacity: 0.55; margin-bottom: 5px;
+  }
+  .label {
+    font-size: 13px; font-weight: 700; line-height: 1.3;
+    margin-bottom: 3px;
+  }
+  .detail {
+    font-size: 11px; line-height: 1.4; opacity: 0.75;
+  }
+  .q {
+    font-size: 11px; font-style: italic; opacity: 0.5;
+    margin-top: 5px;
+  }
+  .order-badge {
+    position: absolute;
+    top: -8px; right: -8px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    font-size: 11px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 3;
+  }
+
+  /* Color themes */
+  .t-input  { background: #151d2a; border: 1.5px solid #2a4a6b; }
+  .t-input .label { color: #6cb4ee; }
+
+  .t-config { background: #151d2a; border: 1.5px dashed #2a4a6b; }
+  .t-config .label { color: #6cb4ee; }
+
+  .t-neut   { background: #22211a; border: 1.5px solid #6b6a3a; }
+  .t-neut .label { color: #d6d47c; }
+  .t-neut .order-badge { background: #6b6a3a; color: #1a1a10; }
+
+  .t-stance { background: #221a22; border: 1.5px solid #6b3a6b; }
+  .t-stance .label { color: #d67cd6; }
+  .t-stance .order-badge { background: #6b3a6b; color: #1a101a; }
+
+  .t-rel    { background: #162216; border: 1.5px solid #3a6b3a; }
+  .t-rel .label { color: #7cd67c; }
+  .t-rel .order-badge { background: #3a6b3a; color: #101a10; }
+
+  .t-opin   { background: #221a1a; border: 1.5px solid #6b3a3a; }
+  .t-opin .label { color: #d67c7c; }
+  .t-opin .order-badge { background: #6b3a3a; color: #1a1010; }
+
+  .t-imp    { background: #1a2222; border: 1.5px solid #3a6b6b; }
+  .t-imp .label { color: #7cd6d6; }
+  .t-imp .order-badge { background: #3a6b6b; color: #101a1a; }
+
+  .t-hl     { background: #22221a; border: 1.5px solid #8b8b3a; }
+  .t-hl .label { color: #eeee7c; }
+  .t-hl .order-badge { background: #8b8b3a; color: #1a1a10; }
+
+  /* Edge annotations */
+  .edge-note {
+    position: absolute;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .note-amber {
+    color: #e0a050;
+    background: rgba(224,160,80,0.12);
+    border: 1px solid rgba(224,160,80,0.3);
+  }
+  .note-green {
+    color: #7cd67c;
+    background: rgba(58,107,58,0.15);
+    border: 1px solid rgba(58,107,58,0.3);
+  }
+  .note-muted {
+    color: #888;
+    background: rgba(136,136,136,0.1);
+    border: 1px solid rgba(136,136,136,0.2);
+  }
+
+  /* Legend */
+  .legend {
+    display: flex; gap: 20px; flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 20px;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: #777;
+  }
+  .lsw {
+    width: 10px; height: 10px; border-radius: 3px;
+  }
+
+  /* Input group containers */
+  .input-group {
+    position: absolute;
+    border-radius: 12px;
+    padding: 14px 16px 12px;
+    z-index: 0;
+  }
+  .input-group-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+  .group-article {
+    background: rgba(42, 74, 107, 0.08);
+    border: 1px solid rgba(42, 74, 107, 0.25);
+  }
+  .group-article .input-group-label { color: #4a80b0; }
+  .group-stream {
+    background: rgba(107, 85, 42, 0.08);
+    border: 1px dashed rgba(160, 130, 60, 0.3);
+  }
+  .group-stream .input-group-label { color: #b0a050; }
+
+  /* Override config nodes for stream group color */
+  .t-stream { background: #1d1c15; border: 1.5px dashed #5a5530; }
+  .t-stream .label { color: #c8bf6e; }
+</style>
+</head>
+<body>
+
+<h1>Article Data Products &mdash; Conceptual Dependency Model</h1>
+<p class="subtitle">Each box is a data product derived from an article. Arrows show "depends on". Numbered badges show conceptual evaluation order &mdash; understand first, then judge.</p>
+<p class="note">This is the ideal dependency graph, not the current pipeline order. The current pipeline scores relevance early for cost reasons (gatekeeper), but a fully-informed relevance assessment would come after understanding the article.</p>
+
+<div class="canvas" id="canvas" style="height: 1100px;">
+  <svg id="arrows"></svg>
+
+  <!-- ═══ INPUT GROUP: ARTICLE ═══ -->
+  <div class="input-group group-article" style="left:10px; top:0; width:610px; height:115px;">
+    <div class="input-group-label">Article Inputs</div>
+  </div>
+  <div class="node t-input" id="n-title" style="left:30px; top:35px; width:160px;">
+    <div class="tag">from PubMed</div>
+    <div class="label">Title</div>
+  </div>
+  <div class="node t-input" id="n-abstract" style="left:220px; top:35px; width:160px;">
+    <div class="tag">from PubMed</div>
+    <div class="label">Abstract</div>
+  </div>
+  <div class="node t-input" id="n-meta" style="left:410px; top:35px; width:190px;">
+    <div class="tag">from PubMed</div>
+    <div class="label">Article Metadata</div>
+    <div class="detail">authors, journal, date, pmid</div>
+  </div>
+
+  <!-- ═══ INPUT GROUP: STREAM ═══ -->
+  <div class="input-group group-stream" style="left:660px; top:0; width:290px; height:115px;">
+    <div class="input-group-label">Stream Configuration</div>
+  </div>
+  <div class="node t-stream" id="n-criteria" style="left:675px; top:35px; width:125px;">
+    <div class="tag">config</div>
+    <div class="label">Filter Criteria</div>
+    <div class="detail">Defines "relevant"</div>
+  </div>
+  <div class="node t-stream" id="n-purpose" style="left:815px; top:35px; width:120px;">
+    <div class="tag">config</div>
+    <div class="label">Stream Purpose</div>
+    <div class="detail">Audience context</div>
+  </div>
+
+  <!-- ═══ 1. NEUTRAL SUMMARY ═══ -->
+  <div class="node t-neut" id="n-neutral" style="left:230px; top:200px; width:240px;">
+    <div class="order-badge">1</div>
+    <div class="tag">derived &bull; LLM</div>
+    <div class="label">Neutral AI Summary</div>
+    <div class="detail">Factual, technical, no opinion</div>
+    <div class="q">"What does this paper say?"</div>
+  </div>
+
+  <!-- ═══ 2. STANCE ANALYSIS ═══ -->
+  <div class="node t-stance" id="n-stance" style="left:240px; top:370px; width:260px;">
+    <div class="order-badge">2</div>
+    <div class="tag">derived &bull; LLM</div>
+    <div class="label">Stance Analysis</div>
+    <div class="detail">Direction + confidence + analysis + key factors</div>
+    <div class="q">"What are the implications, and for whom?"</div>
+  </div>
+
+  <!-- ═══ 3. RELEVANCE ═══ -->
+  <div class="node t-rel" id="n-relscore" style="left:120px; top:550px; width:190px;">
+    <div class="order-badge">3</div>
+    <div class="tag">derived &bull; LLM</div>
+    <div class="label">Relevance Score</div>
+    <div class="detail">0.0 &ndash; 1.0</div>
+    <div class="q">"Given all we know, does this belong?"</div>
+  </div>
+  <div class="node t-rel" id="n-relreason" style="left:400px; top:550px; width:240px;">
+    <div class="order-badge">3</div>
+    <div class="tag">derived &bull; LLM</div>
+    <div class="label">Relevance Reason</div>
+    <div class="detail">Why it matters &mdash; fully informed</div>
+    <div class="q">Richest downstream signal</div>
+  </div>
+
+  <!-- Annotation -->
+  <div class="edge-note note-green" style="left:700px; top:558px;">
+    Now informed by summary + stance
+  </div>
+
+  <!-- ═══ 4. IMPORTANCE ═══ -->
+  <div class="node t-imp" id="n-salience" style="left:440px; top:720px; width:240px;">
+    <div class="order-badge">4</div>
+    <div class="tag">derived &bull; LLM &bull; NEW</div>
+    <div class="label">Salience Score</div>
+    <div class="detail">How much does this article stand out?</div>
+    <div class="q">"Does this stand out from the rest?"</div>
+  </div>
+
+  <!-- Annotation on stance→salience -->
+  <div class="edge-note note-amber" style="left:240px; top:670px;">
+    Clarity &amp; actionability, not direction
+  </div>
+
+  <!-- ═══ OPINIONATED SUMMARY (branches off stance, parallel to salience) ═══ -->
+  <div class="node t-opin" id="n-opinion" style="left:40px; top:720px; width:230px;">
+    <div class="order-badge">4</div>
+    <div class="tag">derived &bull; LLM &bull; NEW</div>
+    <div class="label">Opinionated AI Summary</div>
+    <div class="detail">Written through the stance lens</div>
+    <div class="q">"What does this mean for our side?"</div>
+  </div>
+
+  <!-- Annotation: opinionated summary feeds blurb -->
+  <div class="edge-note note-amber" style="left:210px; top:910px;">
+    Signals what to emphasize, not tone
+  </div>
+
+  <!-- ═══ 5. SELECTION ═══ -->
+  <div class="node t-imp" id="n-select" style="left:520px; top:870px; width:200px;">
+    <div class="order-badge">5</div>
+    <div class="tag">algorithmic &bull; NEW</div>
+    <div class="label">Top-5 Selection</div>
+    <div class="detail">Salience rank + category diversity</div>
+  </div>
+
+  <!-- ═══ 6. OUTPUTS ═══ -->
+  <div class="node t-hl" id="n-blurb" style="left:360px; top:1000px; width:210px;">
+    <div class="order-badge">6</div>
+    <div class="tag">derived &bull; LLM &bull; NEW</div>
+    <div class="label">Highlight Blurb</div>
+    <div class="detail">Headline + takeaway, neutral tone</div>
+    <div class="q">Knows the angle, writes it plain</div>
+  </div>
+
+  <div class="node t-hl" id="n-ref" style="left:650px; top:1000px; width:200px;">
+    <div class="order-badge">6</div>
+    <div class="tag">assembled &bull; NEW</div>
+    <div class="label">Article Identifier</div>
+    <div class="detail">author + title + journal + date</div>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="lsw" style="background:#2a4a6b;"></div>Article Input</div>
+  <div class="legend-item"><div class="lsw" style="background:#5a5530; border: 1px dashed #8a8540;"></div>Stream Config</div>
+  <div class="legend-item"><div class="lsw" style="background:#6b6a3a;"></div>1. Neutral Summary</div>
+  <div class="legend-item"><div class="lsw" style="background:#6b3a6b;"></div>2. Stance Analysis</div>
+  <div class="legend-item"><div class="lsw" style="background:#3a6b3a;"></div>3. Relevance</div>
+  <div class="legend-item"><div class="lsw" style="background:#6b3a3a;"></div>4. Opinionated Summary</div>
+  <div class="legend-item"><div class="lsw" style="background:#3a6b6b;"></div>4. Salience / 5. Selection</div>
+  <div class="legend-item"><div class="lsw" style="background:#8b8b3a;"></div>6. Highlight Output</div>
+</div>
+
+<script>
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const canvas = document.getElementById('canvas');
+const svg = document.getElementById('arrows');
+
+function rect(id) {
+  const el = document.getElementById(id);
+  const cr = canvas.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return {
+    cx: r.left - cr.left + r.width / 2,
+    cy: r.top - cr.top + r.height / 2,
+    t:  r.top - cr.top,
+    b:  r.top - cr.top + r.height,
+    l:  r.left - cr.left,
+    r:  r.left - cr.left + r.width,
+  };
+}
+
+function edge(fromId, toId, color, opts = {}) {
+  const f = rect(fromId);
+  const t = rect(toId);
+
+  let x1 = f.cx, y1 = f.b;
+  let x2 = t.cx, y2 = t.t;
+
+  // Side-to-side if roughly same row
+  if (Math.abs(f.cy - t.cy) < 30) {
+    if (f.cx < t.cx) { x1 = f.r; y1 = f.cy; x2 = t.l; y2 = t.cy; }
+    else { x1 = f.l; y1 = f.cy; x2 = t.r; y2 = t.cy; }
+  }
+
+  const dx = x2 - x1, dy = y2 - y1;
+  const cx1 = x1 + dx * 0.1, cy1 = y1 + dy * 0.55;
+  const cx2 = x1 + dx * 0.9, cy2 = y1 + dy * 0.45;
+
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', `M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', color);
+  path.setAttribute('stroke-width', opts.w || '1.5');
+  path.setAttribute('opacity', opts.o || '0.4');
+  if (opts.dash) path.setAttribute('stroke-dasharray', '5,4');
+
+  const angle = Math.atan2(y2 - cy2, x2 - cx2);
+  const hl = 7;
+  const head = document.createElementNS(SVG_NS, 'polygon');
+  head.setAttribute('points',
+    `${x2},${y2} ${x2 - hl*Math.cos(angle-0.35)},${y2 - hl*Math.sin(angle-0.35)} ${x2 - hl*Math.cos(angle+0.35)},${y2 - hl*Math.sin(angle+0.35)}`);
+  head.setAttribute('fill', color);
+  head.setAttribute('opacity', opts.o || '0.5');
+
+  svg.appendChild(path);
+  svg.appendChild(head);
+}
+
+function draw() {
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${canvas.offsetWidth} ${canvas.offsetHeight}`);
+  svg.style.height = canvas.offsetHeight + 'px';
+
+  const Y = '#8b8a3a';  // neutral yellow
+  const P = '#7b4a7b';  // stance purple
+  const G = '#4a8b4a';  // relevance green
+  const R = '#8b4a4a';  // opinionated red
+  const C = '#4a8b8b';  // salience cyan
+  const H = '#9b9b3a';  // highlight gold
+  const B = '#4a6a9b';  // config blue
+
+  // ── Raw → Neutral Summary ──
+  edge('n-title',    'n-neutral', Y);
+  edge('n-abstract', 'n-neutral', Y);
+
+  // ── Neutral + raw + purpose → Stance ──
+  edge('n-neutral',  'n-stance', P);
+  edge('n-title',    'n-stance', P, { o: '0.2' });
+  edge('n-abstract', 'n-stance', P, { o: '0.2' });
+  edge('n-purpose',  'n-stance', P, { dash: true, o: '0.2' });
+
+  // ── Summary + Stance + raw + criteria → Relevance ──
+  edge('n-neutral',  'n-relscore',  G);
+  edge('n-neutral',  'n-relreason', G);
+  edge('n-stance',   'n-relscore',  G);
+  edge('n-stance',   'n-relreason', G);
+  edge('n-title',    'n-relscore',  G, { o: '0.15' });
+  edge('n-abstract', 'n-relreason', G, { o: '0.15' });
+  edge('n-criteria', 'n-relscore',  G, { dash: true, o: '0.25' });
+  edge('n-criteria', 'n-relreason', G, { dash: true, o: '0.25' });
+
+  // ── Stance + relevance reason → Opinionated Summary ──
+  edge('n-stance',     'n-opinion', R);
+  edge('n-relreason',  'n-opinion', R, { o: '0.3' });
+  edge('n-title',      'n-opinion', R, { o: '0.15' });
+  edge('n-abstract',   'n-opinion', R, { o: '0.15' });
+
+  // ── Relevance + stance + summary + config → Salience ──
+  edge('n-relreason',  'n-salience', C);
+  edge('n-relscore',   'n-salience', C, { o: '0.25' });
+  edge('n-neutral',    'n-salience', C, { o: '0.2' });
+  edge('n-stance',     'n-salience', '#e0a050', { dash: true, o: '0.35' });
+  edge('n-purpose',    'n-salience', C, { dash: true, o: '0.15' });
+  edge('n-criteria',   'n-salience', C, { dash: true, o: '0.15' });
+
+  // ── Salience → Selection ──
+  edge('n-salience', 'n-select', C);
+
+  // ── Selection + opinionated summary → Blurb ──
+  edge('n-select',    'n-blurb', H);
+  edge('n-relreason', 'n-blurb', H, { o: '0.2' });
+  edge('n-opinion',   'n-blurb', R, { o: '0.35' });
+
+  // ── Metadata → Article Ref ──
+  edge('n-meta', 'n-ref', H, { dash: true });
+}
+
+window.addEventListener('load', () => setTimeout(draw, 80));
+window.addEventListener('resize', draw);
+</script>
+
+</body>
+</html>

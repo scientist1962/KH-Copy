@@ -1,3 +1,6 @@
+# Windows Git Bash / MSYS2 crash dumps
+*.stackdump
+
 # Backend
 __pycache__/
 *.py[cod]
