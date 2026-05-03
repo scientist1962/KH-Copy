@@ -8,7 +8,8 @@ from enum import Enum as PyEnum
 
 Base = declarative_base()
 
-# Enums for Knowledge Horizon
+### Enums for Knowledge Horizon ###
+
 class UserRole(str, PyEnum):
     """
     User privilege levels.
@@ -25,7 +26,6 @@ class UserRole(str, PyEnum):
     ORG_ADMIN = "org_admin"
     MEMBER = "member"
 
-
 class StreamScope(str, PyEnum):
     """Scope of a research stream"""
     GLOBAL = "global"  # Platform-level, created by platform admins
@@ -38,7 +38,6 @@ class FeedbackType(str, PyEnum):
     THUMBS_DOWN = "thumbs_down"
     IRRELEVANT = "irrelevant"
     IMPORTANT = "important"
-
 
 class ToolTraceStatus(str, PyEnum):
     """Status of a tool trace execution"""
@@ -76,7 +75,6 @@ class ApprovalStatus(str, PyEnum):
     APPROVED = "approved"                     # Approved and visible to subscribers
     REJECTED = "rejected"                     # Rejected by admin
 
-
 class ReportEmailQueueStatus(str, PyEnum):
     """Status of a report email in the queue"""
     SCHEDULED = "scheduled"    # Queued for a future date
@@ -91,7 +89,6 @@ class ExecutionStatus(str, PyEnum):
     RUNNING = "running"       # Currently executing
     COMPLETED = "completed"   # Finished successfully, report created
     FAILED = "failed"         # Execution failed, no report
-
 
 class ArtifactType(str, PyEnum):
     """Type of artifact (defect tracker)"""
@@ -129,6 +126,7 @@ class ArtifactStatus(str, PyEnum):
     ICEBOX = "icebox"
     CLOSED = "closed"
 
+### Database Models ###
 
 # Organization table (multi-tenancy)
 class Organization(Base):
@@ -393,7 +391,6 @@ class WipArticle(Base):
     curator = relationship("User", foreign_keys=[curated_by])
 
 
-
 class Article(Base):
     """Individual articles from information sources"""
     __tablename__ = "articles"
@@ -433,7 +430,6 @@ class Article(Base):
     source = relationship("InformationSource", back_populates="articles")
     report_associations = relationship("ReportArticleAssociation", back_populates="article")
     feedback = relationship("UserFeedback", back_populates="article")
-
 
 
 class Report(Base):
