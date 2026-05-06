@@ -68,7 +68,11 @@ export default function ReportsPage() {
             setReportView('by-category');
             localStorage.setItem('reportView', 'by-category');
         }
-    }, [reportView, isAdmin]);
+        if (reportView === 'enrichments' && !isPlatformAdmin) {
+            setReportView('by-category');
+            localStorage.setItem('reportView', 'by-category');
+        }
+    }, [reportView, isAdmin, isPlatformAdmin]);
     const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set());
     const [executiveSummaryCollapsed, setExecutiveSummaryCollapsed] = useState(false);
     const [highlightsCollapsed, setHighlightsCollapsed] = useState(false);
@@ -537,6 +541,110 @@ export default function ReportsPage() {
         );
     };
 
+    // Render enrichments table (platform admin only)
+    const renderEnrichmentsTable = () => {
+        if (!selectedReport?.articles) return null;
+        const articles = selectedReport.articles;
+
+        const truncate = (text: string | undefined | null, len: number) => {
+            if (!text) return '';
+            return text.length > len ? text.slice(0, len) + '…' : text;
+        };
+
+        return (
+            <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
+                    Enrichments ({articles.length} articles)
+                </h3>
+                <div className="overflow-x-auto border border-gray-200 dark:border-gray-700 rounded-lg">
+                    <table className="min-w-full text-xs">
+                        <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
+                            <tr>
+                                <th className="px-3 py-2 text-left font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">Title</th>
+                                <th className="px-3 py-2 text-left font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">Summary</th>
+                                <th className="px-3 py-2 text-left font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">Relevance</th>
+                                <th className="px-3 py-2 text-left font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">Stance</th>
+                                <th className="px-3 py-2 text-left font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">Opin. Summary</th>
+                                <th className="px-3 py-2 text-left font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">Salience</th>
+                                <th className="px-3 py-2 text-left font-semibold text-gray-700 dark:text-gray-300 whitespace-nowrap">Highlight</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                            {articles.map((a) => {
+                                const e = a.ai_enrichments;
+                                const stance = e?.stance_analysis;
+                                const blurb = e?.highlight_blurb;
+                                return (
+                                    <tr
+                                        key={a.article_id}
+                                        className="hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer"
+                                        onClick={() => openArticleViewer(articles, articles.indexOf(a), false)}
+                                    >
+                                        <td className="px-3 py-2 text-gray-900 dark:text-gray-100 max-w-[200px]">
+                                            <div className="truncate font-medium" title={a.title}>{a.title}</div>
+                                            <div className="text-gray-400 dark:text-gray-500">{a.pmid || ''}</div>
+                                        </td>
+                                        <td className="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-[250px]">
+                                            <div className="line-clamp-2">{a.ai_summary || e?.summary || <span className="text-gray-400 dark:text-gray-500 italic">—</span>}</div>
+                                        </td>
+                                        <td className="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-[150px]">
+                                            {a.relevance_score != null ? (
+                                                <div>
+                                                    <span className="font-medium text-gray-900 dark:text-gray-100">{a.relevance_score}</span>
+                                                    {a.relevance_rationale && (
+                                                        <div className="line-clamp-2 text-gray-500 dark:text-gray-400 mt-0.5">{truncate(a.relevance_rationale, 80)}</div>
+                                                    )}
+                                                </div>
+                                            ) : <span className="text-gray-400 dark:text-gray-500 italic">—</span>}
+                                        </td>
+                                        <td className="px-3 py-2 max-w-[120px]">
+                                            {stance ? (
+                                                <div>
+                                                    <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${
+                                                        stance.stance === 'pro-defense' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' :
+                                                        stance.stance === 'pro-plaintiff' ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' :
+                                                        stance.stance === 'mixed' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300' :
+                                                        'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+                                                    }`}>{stance.stance}</span>
+                                                    <div className="text-gray-500 dark:text-gray-400 mt-0.5">
+                                                        {typeof stance.confidence === 'number' ? (stance.confidence * 100).toFixed(0) + '%' : ''}
+                                                    </div>
+                                                </div>
+                                            ) : <span className="text-gray-400 dark:text-gray-500 italic">—</span>}
+                                        </td>
+                                        <td className="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-[200px]">
+                                            {e?.opinionated_summary ? (
+                                                <div className="line-clamp-2">{truncate(e.opinionated_summary, 120)}</div>
+                                            ) : <span className="text-gray-400 dark:text-gray-500 italic">—</span>}
+                                        </td>
+                                        <td className="px-3 py-2 max-w-[120px]">
+                                            {e?.salience_score != null ? (
+                                                <div>
+                                                    <span className="font-medium text-gray-900 dark:text-gray-100">{e.salience_score}</span>
+                                                    {e.salience_reason && (
+                                                        <div className="line-clamp-2 text-gray-500 dark:text-gray-400 mt-0.5">{truncate(e.salience_reason, 80)}</div>
+                                                    )}
+                                                </div>
+                                            ) : <span className="text-gray-400 dark:text-gray-500 italic">—</span>}
+                                        </td>
+                                        <td className="px-3 py-2 max-w-[150px]">
+                                            {blurb ? (
+                                                <div>
+                                                    <div className="font-medium text-gray-900 dark:text-gray-100">{blurb.headline}</div>
+                                                    <div className="text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{blurb.takeaway}</div>
+                                                </div>
+                                            ) : <span className="text-gray-400 dark:text-gray-500 italic">—</span>}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        );
+    };
+
     // Render other report views (conditionally rendered - state not preserved)
     const renderReportContent = () => {
         if (!selectedReport?.articles || selectedReport.articles.length === 0) return null;
@@ -544,6 +652,10 @@ export default function ReportsPage() {
         // Tablizer is rendered separately to preserve state
         if (reportView === 'tablizer') {
             return null;
+        }
+
+        if (reportView === 'enrichments') {
+            return renderEnrichmentsTable();
         }
 
         if (reportView === 'by-category') {
@@ -800,6 +912,7 @@ export default function ReportsPage() {
                                         hasPipelineData={hasPipelineData}
                                         showAdminControls={isPlatformAdmin}
                                         showTablizer={isAdmin}
+                                        showEnrichments={isPlatformAdmin}
                                         showDelete={isAdmin}
                                         onViewChange={handleViewChange}
                                         onCardFormatChange={handleCardFormatChange}

@@ -13,7 +13,7 @@ import {
 import { ReportWithArticles } from '../../types';
 import ExportMenu from '../ui/ExportMenu';
 
-export type ReportView = 'all' | 'by-category' | 'tablizer';
+export type ReportView = 'all' | 'by-category' | 'tablizer' | 'enrichments';
 export type CardFormat = 'compact' | 'abstract' | 'ai_summary';
 
 export interface ReportHeaderProps {
@@ -23,6 +23,7 @@ export interface ReportHeaderProps {
     hasPipelineData: boolean;
     showAdminControls?: boolean;
     showTablizer?: boolean;
+    showEnrichments?: boolean;
     showDelete?: boolean;
     onViewChange: (view: ReportView) => void;
     onCardFormatChange: (format: CardFormat) => void;
@@ -40,6 +41,7 @@ export default function ReportHeader({
     hasPipelineData,
     showAdminControls = false,
     showTablizer = false,
+    showEnrichments = false,
     showDelete = false,
     onViewChange,
     onCardFormatChange,
@@ -176,6 +178,19 @@ export default function ReportHeader({
                             >
                                 <TableCellsIcon className="h-4 w-4" />
                                 Tablizer
+                            </button>
+                        )}
+                        {showEnrichments && (
+                            <button
+                                onClick={() => onViewChange('enrichments')}
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                                    reportView === 'enrichments'
+                                        ? 'bg-amber-600 text-white'
+                                        : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+                                }`}
+                            >
+                                <SparklesIcon className="h-4 w-4" />
+                                Enrichments
                             </button>
                         )}
                     </div>
