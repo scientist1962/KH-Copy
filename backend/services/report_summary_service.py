@@ -303,6 +303,8 @@ PROMPT_SLUGS = {
         ("{article.summary}", "article_summary", "Neutral AI summary of the article"),
         ("{stance.analysis}", "stance_analysis", "Full stance analysis text"),
         ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
+        ("{salience.score}", "salience_score", "How much this article stands out (0.0-1.0)"),
+        ("{salience.reason}", "salience_reason", "Why it does or doesn't stand out"),
     ],
     "salience_score": [
         ("{article.title}", "title", "Title of the article"),
@@ -786,6 +788,9 @@ class ReportSummaryService:
             if not stance_text and not relevance:
                 continue
 
+            salience = assoc.get_enrichment("salience_score")
+            salience_reason = assoc.get_enrichment("salience_reason") or ""
+
             items.append({
                 "id": article.article_id,
                 "title": article.title or "Untitled",
@@ -794,6 +799,8 @@ class ReportSummaryService:
                 "article_summary": assoc.get_enrichment("article_summary") or "",
                 "stance_analysis": stance_text,
                 "relevance_reason": relevance,
+                "salience_score": str(salience) if salience is not None else "",
+                "salience_reason": salience_reason,
             })
         return items
 

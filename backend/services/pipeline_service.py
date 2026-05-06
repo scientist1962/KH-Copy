@@ -462,10 +462,10 @@ class PipelineService:
                 yield status  # Writes categories to associations (can use ai_summary)
             async for status in self._stage_generate_category_summaries(ctx):
                 yield status  # Category summaries
-            async for status in self._stage_generate_opinionated_summaries(ctx):
-                yield status  # Opinionated summaries (needs stance + relevance)
             async for status in self._stage_salience_scoring(ctx):
                 yield status  # Salience scores (needs relevance reason + stance)
+            async for status in self._stage_generate_opinionated_summaries(ctx):
+                yield status  # Opinionated summaries (needs stance + relevance + salience)
             async for status in self._stage_generate_highlights(ctx):
                 yield status  # Top-5 selection + blurb generation
             async for status in self._stage_generate_executive_summary(ctx):

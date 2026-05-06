@@ -382,6 +382,10 @@ class PromptTestingService:
                 "relevance": {
                     "reason": flat_item.get("relevance_reason", ""),
                 },
+                "salience": {
+                    "score": flat_item.get("salience_score", ""),
+                    "reason": flat_item.get("salience_reason", ""),
+                },
             }
         elif prompt_type == "salience_score":
             return {
