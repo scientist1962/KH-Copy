@@ -26,6 +26,7 @@ export interface ArticleEnrichments {
     opinionated_summary?: string;  // Summary written through the stance lens
     salience_score?: number;  // 0.0-1.0: how much this article stands out
     salience_reason?: string;  // Why it does or doesn't stand out
+    highlight_blurb?: { headline: string; takeaway: string };
 }
 
 /** A single highlight in the report's highlights list */

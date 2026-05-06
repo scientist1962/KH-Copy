@@ -10,7 +10,8 @@ import {
     LinkIcon,
     ScaleIcon,
     FunnelIcon,
-    BookOpenIcon
+    BookOpenIcon,
+    TableCellsIcon
 } from '@heroicons/react/24/outline';
 import { ChatBubbleLeftRightIcon, CheckBadgeIcon } from '@heroicons/react/24/solid';
 import { documentAnalysisApi } from '../../lib/api/documentAnalysisApi';
@@ -29,7 +30,7 @@ import StarButton from './StarButton';
 import CitationMenu from './CitationMenu';
 import { formatArticleDate, getYearString } from '../../utils/dateUtils';
 
-type WorkspaceTab = 'analysis' | 'notes' | 'links' | 'resources';
+type WorkspaceTab = 'analysis' | 'notes' | 'links' | 'resources' | 'enrichments';
 
 // Union type for articles from different sources
 type ViewerArticle = ReportArticle | CanonicalResearchArticle;
@@ -345,6 +346,7 @@ export default function ArticleViewerModal({
 
     const tabs = [
         { id: 'analysis' as WorkspaceTab, label: 'Litigation Implications', icon: BeakerIcon },
+        { id: 'enrichments' as WorkspaceTab, label: 'Enrichments', icon: TableCellsIcon },
         { id: 'notes' as WorkspaceTab, label: 'Notes', icon: PencilSquareIcon },
         { id: 'links' as WorkspaceTab, label: 'Full Text', icon: LinkIcon },
         { id: 'resources' as WorkspaceTab, label: 'Resources', icon: BookOpenIcon }
@@ -741,6 +743,114 @@ export default function ArticleViewerModal({
                                             </div>
                                         </div>
                                     )}
+                                </div>
+                            )}
+
+                            {/* Enrichments Tab — dev clearinghouse for all pipeline fields */}
+                            {activeTab === 'enrichments' && (
+                                <div className="h-full overflow-y-auto p-6 space-y-4">
+                                    {(() => {
+                                        const e = article?.ai_enrichments;
+                                        const sections: { label: string; value: React.ReactNode }[] = [];
+
+                                        // Article Summary
+                                        sections.push({
+                                            label: 'Article Summary',
+                                            value: article?.ai_summary || e?.summary || null,
+                                        });
+
+                                        // Relevance Score & Rationale
+                                        sections.push({
+                                            label: 'Relevance Score',
+                                            value: article?.relevance_score != null ? String(article.relevance_score) : null,
+                                        });
+                                        sections.push({
+                                            label: 'Relevance Rationale',
+                                            value: article?.relevance_rationale || null,
+                                        });
+
+                                        // Stance Analysis
+                                        const stance = e?.stance_analysis;
+                                        if (stance) {
+                                            sections.push({
+                                                label: 'Stance Analysis',
+                                                value: (
+                                                    <div className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
+                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Stance:</span> {stance.stance}</div>
+                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Confidence:</span> {typeof stance.confidence === 'number' ? (stance.confidence * 100).toFixed(0) + '%' : String(stance.confidence ?? '')}</div>
+                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Analysis:</span> {stance.analysis}</div>
+                                                        {stance.key_factors?.length > 0 && (
+                                                            <div>
+                                                                <span className="font-medium text-gray-900 dark:text-gray-100">Key Factors:</span>
+                                                                <ul className="list-disc ml-5 mt-1 space-y-0.5">
+                                                                    {stance.key_factors.map((f: string, i: number) => <li key={i}>{f}</li>)}
+                                                                </ul>
+                                                            </div>
+                                                        )}
+                                                        {stance.relevant_quotes?.length > 0 && (
+                                                            <div>
+                                                                <span className="font-medium text-gray-900 dark:text-gray-100">Relevant Quotes:</span>
+                                                                <ul className="list-disc ml-5 mt-1 space-y-0.5">
+                                                                    {stance.relevant_quotes.map((q: string, i: number) => <li key={i} className="italic text-gray-600 dark:text-gray-400">"{q}"</li>)}
+                                                                </ul>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ),
+                                            });
+                                        } else {
+                                            sections.push({ label: 'Stance Analysis', value: null });
+                                        }
+
+                                        // Opinionated Summary
+                                        sections.push({
+                                            label: 'Opinionated Summary',
+                                            value: e?.opinionated_summary || null,
+                                        });
+
+                                        // Salience Score & Reason
+                                        sections.push({
+                                            label: 'Salience Score',
+                                            value: e?.salience_score != null ? String(e.salience_score) : null,
+                                        });
+                                        sections.push({
+                                            label: 'Salience Reason',
+                                            value: e?.salience_reason || null,
+                                        });
+
+                                        // Highlight Blurb
+                                        const blurb = e?.highlight_blurb;
+                                        if (blurb) {
+                                            sections.push({
+                                                label: 'Highlight Blurb',
+                                                value: (
+                                                    <div className="space-y-1 text-sm text-gray-700 dark:text-gray-300">
+                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Headline:</span> {blurb.headline}</div>
+                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Takeaway:</span> {blurb.takeaway}</div>
+                                                    </div>
+                                                ),
+                                            });
+                                        } else {
+                                            sections.push({ label: 'Highlight Blurb', value: null });
+                                        }
+
+                                        return sections.map(({ label, value }) => (
+                                            <div key={label} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                                                <div className="bg-gray-50 dark:bg-gray-800 px-4 py-2">
+                                                    <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{label}</h4>
+                                                </div>
+                                                <div className="px-4 py-3">
+                                                    {value ? (
+                                                        typeof value === 'string' ? (
+                                                            <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{value}</p>
+                                                        ) : value
+                                                    ) : (
+                                                        <p className="text-sm text-gray-400 dark:text-gray-500 italic">Not generated</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ));
+                                    })()}
                                 </div>
                             )}
 
