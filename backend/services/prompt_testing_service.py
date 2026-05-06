@@ -400,6 +400,11 @@ class PromptTestingService:
                 "relevance": {
                     "reason": flat_item.get("relevance_reason", ""),
                 },
+                "stance": {
+                    "stance": flat_item.get("stance", ""),
+                    "confidence": flat_item.get("stance_confidence", ""),
+                    "analysis": flat_item.get("stance_analysis", ""),
+                },
             }
         else:
             return flat_item
