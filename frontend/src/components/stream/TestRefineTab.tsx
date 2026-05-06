@@ -2,11 +2,9 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import QueryRefinementWorkbench, { WorkbenchState } from './QueryRefinementWorkbench';
 import ExecutePipelineTab from './ExecutePipelineTab';
-import PhaseConfigForm from './PhaseConfigForm';
-import CurationNotesTab from './CurationNotesTab';
 import { ResearchStream } from '../../types';
 
-export type ExecuteSubTab = 'workbench' | 'pipeline' | 'phases' | 'curation-notes';
+export type ExecuteSubTab = 'workbench' | 'pipeline';
 
 interface TestRefineTabProps {
     streamId: number;
@@ -79,32 +77,6 @@ export default function TestRefineTab({ streamId, stream, onStreamUpdate, canMod
                     >
                         Full Pipeline Execution
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => handleSubTabChange('phases')}
-                        className={`
-                            py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap
-                            ${activeSubTab === 'phases'
-                                ? 'border-purple-500 text-purple-600 dark:text-purple-400'
-                                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                            }
-                        `}
-                    >
-                        Phase Configuration
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleSubTabChange('curation-notes')}
-                        className={`
-                            py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap
-                            ${activeSubTab === 'curation-notes'
-                                ? 'border-teal-500 text-teal-600 dark:text-teal-400'
-                                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                            }
-                        `}
-                    >
-                        Curation Notes
-                    </button>
                 </nav>
             </div>
 
@@ -124,16 +96,6 @@ export default function TestRefineTab({ streamId, stream, onStreamUpdate, canMod
                     />
                 )}
                 {activeSubTab === 'pipeline' && <ExecutePipelineTab streamId={streamId} canModify={canModify} />}
-                {activeSubTab === 'phases' && (
-                    <PhaseConfigForm
-                        stream={stream}
-                        onConfigUpdate={onStreamUpdate}
-                        canModify={canModify}
-                    />
-                )}
-                {activeSubTab === 'curation-notes' && (
-                    <CurationNotesTab streamId={streamId} />
-                )}
             </div>
         </div>
     );

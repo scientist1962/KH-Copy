@@ -20,19 +20,21 @@ const REASONING_EFFORT_OPTIONS: { value: ReasoningEffort; label: string }[] = [
     { value: 'high', label: 'High' },
 ];
 
-// Pipeline stages (part of report generation pipeline)
+// Pipeline stages (part of report generation pipeline) — in execution order
 const PIPELINE_STAGE_LABELS: Record<string, { name: string; description: string }> = {
     semantic_filter: { name: 'Semantic Filter', description: 'Evaluates article relevance during retrieval' },
-    categorization: { name: 'Article Categorization', description: 'Assigns articles to presentation categories' },
-    article_summary: { name: 'Article Summaries', description: 'Generates per-article AI summaries' },
-    category_summary: { name: 'Category Summaries', description: 'Generates category-level summaries' },
+    article_summary: { name: 'Article Summary', description: 'Generates per-article neutral AI summaries' },
+    stance_analysis: { name: 'Stance Analysis', description: 'Analyzes litigation implications (pro-defense vs pro-plaintiff)' },
+    categorization: { name: 'Categorization', description: 'Assigns articles to presentation categories' },
+    category_summary: { name: 'Category Summary', description: 'Generates category-level summaries' },
+    opinionated_summary: { name: 'Opinionated Summary', description: 'Rewrites article summary through the stance lens' },
+    salience_score: { name: 'Salience Score', description: 'Scores how much each article stands out for highlighting' },
+    highlight_blurb: { name: 'Highlight Blurb', description: 'Generates plain-English headline + takeaway for top articles' },
     executive_summary: { name: 'Executive Summary', description: 'Generates overall report summary' },
 };
 
-// Non-pipeline stages (on-demand features)
-const OTHER_STAGE_LABELS: Record<string, { name: string; description: string }> = {
-    stance_analysis: { name: 'Litigation Implications', description: 'Analyzes article implications for litigation (pro-defense vs pro-plaintiff)' },
-};
+// No separate "other" section — all stages are part of the pipeline now
+const OTHER_STAGE_LABELS: Record<string, { name: string; description: string }> = {};
 
 // Combined for type compatibility
 const STAGE_LABELS: Record<PipelineStage, { name: string; description: string }> = {

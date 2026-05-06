@@ -37,7 +37,7 @@ export interface CategorizationDefaultsResponse {
 }
 
 export interface TestSummaryPromptRequest {
-    prompt_type: string;  // 'executive_summary', 'category_summary', or 'article_summary'
+    prompt_type: string;  // 'executive_summary', 'category_summary', 'article_summary', 'opinionated_summary', 'salience_score', 'highlight_blurb'
     prompt: PromptTemplate;
     sample_data?: Record<string, any>;
     report_id?: number;

@@ -125,37 +125,29 @@ class PromptTestingService:
             }
         )
 
-        # Call appropriate summary service method (same path as pipeline)
-        if prompt_type == "article_summary":
-            result = await self.summary_service.generate_article_summary(
-                items=item,
-                enrichment_config=enrichment_config,
-                model_config=llm_config,
-            )
-        elif prompt_type == "category_summary":
-            result = await self.summary_service.generate_category_summary(
-                items=item,
-                enrichment_config=enrichment_config,
-                model_config=llm_config,
-            )
-        elif prompt_type == "executive_summary":
-            result = await self.summary_service.generate_executive_summary(
-                items=item,
-                enrichment_config=enrichment_config,
-                model_config=llm_config,
-            )
-        else:
-            raise ValueError(f"Unknown prompt type: {prompt_type}")
+        # Call unified generate method (handles all prompt types)
+        result = await self.summary_service.generate(
+            prompt_type=prompt_type,
+            items=item,
+            enrichment_config=enrichment_config,
+            model_config=llm_config,
+        )
 
         # For display, render prompts with nested slugs for user readability
         nested_context = self._flat_to_nested_context(item, prompt_type)
         rendered_system = self._render_prompt(prompt.system_prompt, nested_context)
         rendered_user = self._render_prompt(prompt.user_prompt_template, nested_context)
 
+        # Structured responses (dict) need to be serialized for display
+        llm_response = result.data if result.ok else None
+        if isinstance(llm_response, dict):
+            import json
+            llm_response = json.dumps(llm_response, indent=2)
+
         return {
             "rendered_system_prompt": rendered_system,
             "rendered_user_prompt": rendered_user,
-            "llm_response": result.data if result.ok else None,
+            "llm_response": llm_response,
             "error": result.error if not result.ok else None
         }
 
@@ -220,6 +212,47 @@ class PromptTestingService:
             if not items:
                 raise ValueError("No articles available for testing")
             # Clamp article_index to valid range
+            idx = article_index or 0
+            if idx < 0 or idx >= len(items):
+                idx = 0
+            return items[idx]
+        elif prompt_type == "stance_analysis":
+            items = self.summary_service.build_stance_items(
+                associations=associations,
+                stream=stream,
+            )
+            if not items:
+                raise ValueError("No articles available for testing")
+            idx = article_index or 0
+            if idx < 0 or idx >= len(items):
+                idx = 0
+            return items[idx]
+        elif prompt_type == "opinionated_summary":
+            items = self.summary_service.build_opinionated_summary_items(
+                associations=associations,
+            )
+            if not items:
+                raise ValueError("No articles with stance/relevance data available for testing")
+            idx = article_index or 0
+            if idx < 0 or idx >= len(items):
+                idx = 0
+            return items[idx]
+        elif prompt_type == "salience_score":
+            items = self.summary_service.build_salience_items(
+                associations=associations,
+            )
+            if not items:
+                raise ValueError("No articles with relevance data available for testing")
+            idx = article_index or 0
+            if idx < 0 or idx >= len(items):
+                idx = 0
+            return items[idx]
+        elif prompt_type == "highlight_blurb":
+            items = self.summary_service.build_highlight_blurb_items(
+                associations=associations,
+            )
+            if not items:
+                raise ValueError("No articles with opinionated summary data available for testing")
             idx = article_index or 0
             if idx < 0 or idx >= len(items):
                 idx = 0
@@ -297,6 +330,61 @@ class PromptTestingService:
                     "count": flat_item.get("categories_count", ""),
                     "summaries": flat_item.get("categories_summaries", ""),
                 }
+            }
+        elif prompt_type == "stance_analysis":
+            return {
+                "stream": {
+                    "name": flat_item.get("stream_name", ""),
+                    "purpose": flat_item.get("stream_purpose", ""),
+                },
+                "article": {
+                    "title": flat_item.get("title", ""),
+                    "authors": flat_item.get("authors", ""),
+                    "journal": flat_item.get("journal", ""),
+                    "publication_date": flat_item.get("publication_date", ""),
+                    "abstract": flat_item.get("abstract", ""),
+                    "summary": flat_item.get("article_summary", ""),
+                },
+            }
+        elif prompt_type == "opinionated_summary":
+            return {
+                "article": {
+                    "title": flat_item.get("title", ""),
+                    "abstract": flat_item.get("abstract", ""),
+                    "summary": flat_item.get("article_summary", ""),
+                },
+                "stance": {
+                    "analysis": flat_item.get("stance_analysis", ""),
+                },
+                "relevance": {
+                    "reason": flat_item.get("relevance_reason", ""),
+                },
+            }
+        elif prompt_type == "salience_score":
+            return {
+                "article": {
+                    "title": flat_item.get("title", ""),
+                    "summary": flat_item.get("article_summary", ""),
+                },
+                "relevance": {
+                    "score": flat_item.get("relevance_score", ""),
+                    "reason": flat_item.get("relevance_reason", ""),
+                },
+                "stance": {
+                    "stance": flat_item.get("stance", ""),
+                    "confidence": flat_item.get("stance_confidence", ""),
+                },
+            }
+        elif prompt_type == "highlight_blurb":
+            return {
+                "article": {
+                    "title": flat_item.get("title", ""),
+                    "abstract": flat_item.get("abstract", ""),
+                },
+                "opinionated_summary": flat_item.get("opinionated_summary", ""),
+                "relevance": {
+                    "reason": flat_item.get("relevance_reason", ""),
+                },
             }
         else:
             return flat_item
@@ -439,7 +527,7 @@ class PromptTestingService:
         return {
             "title": article.title or "",
             "abstract": article.abstract or "",
-            "ai_summary": assoc.ai_summary or "",  # Include AI summary if available
+            "ai_summary": assoc.get_enrichment("article_summary") or "",  # Include AI summary if available
             "journal": article.journal or "",
             "publication_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day),
             "categories_json": json.dumps(categories_for_context, indent=2)
@@ -612,7 +700,7 @@ class PromptTestingService:
             "article_journal": article.journal or "",
             "article_publication_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day),
             "article_abstract": article.abstract or "",
-            "article_summary": assoc.ai_summary or "",
+            "article_summary": assoc.get_enrichment("article_summary") or "",
         }
 
 

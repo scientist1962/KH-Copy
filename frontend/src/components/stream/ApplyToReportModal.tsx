@@ -26,36 +26,29 @@ import {
     CheckCircleIcon,
     MinusCircleIcon,
     DocumentTextIcon,
-    DocumentMagnifyingGlassIcon
 } from '@heroicons/react/24/outline';
 import {
-    getCurrentArticleSummaries,
     getCurrentCategorySummaries,
     getCurrentExecutiveSummary,
-    previewArticleSummaries,
-    batchUpdateArticleSummaries,
     previewExecutiveSummary,
     saveExecutiveSummary,
     previewCategorySummaries,
     saveCategorySummaries,
-    getCurrentStanceAnalysis,
-    previewStanceAnalysis,
-    batchUpdateStanceAnalysis,
-    CurrentArticleSummaryItem,
+    getCurrentEnrichments,
+    previewEnrichments,
+    batchUpdateEnrichments,
+    EnrichmentArticleItem,
+    EnrichmentPreviewItem,
+    EnrichmentType,
     CurrentCategorySummaryItem,
-    ArticleSummaryPreviewItem,
     CategorySummaryPreviewItem,
-    CurrentStanceAnalysisItem,
-    StanceAnalysisPreviewItem,
     RegenerateSummariesLLMConfig
 } from '../../lib/api/curationApi';
 import { PromptTemplate } from '../../types/research-stream';
 import { showErrorToast } from '../../lib/errorToast';
-import StanceAnalysisDisplay from '../ui/StanceAnalysisDisplay';
-import { StanceAnalysisResult } from '../../types/document_analysis';
 import { getYearString } from '../../utils/dateUtils';
 
-type PromptType = 'article_summary' | 'category_summary' | 'executive_summary' | 'stance_analysis';
+type PromptType = 'article_summary' | 'category_summary' | 'executive_summary' | 'stance_analysis' | 'opinionated_summary' | 'salience_score' | 'highlight_blurb';
 
 interface ApplyToReportModalProps {
     isOpen: boolean;
@@ -88,10 +81,6 @@ export default function ApplyToReportModal({
     const [error, setError] = useState<string | null>(null);
     const [updateCount, setUpdateCount] = useState<number>(0);
 
-    // Article summary state
-    const [currentArticles, setCurrentArticles] = useState<CurrentArticleSummaryItem[]>([]);
-    const [articlePreviews, setArticlePreviews] = useState<ArticleSummaryPreviewItem[]>([]);
-    const [selectedArticleIds, setSelectedArticleIds] = useState<Set<number>>(new Set());
 
     // Category summary state
     const [currentCategories, setCurrentCategories] = useState<CurrentCategorySummaryItem[]>([]);
@@ -103,9 +92,10 @@ export default function ApplyToReportModal({
     const [executivePreview, setExecutivePreview] = useState<ExecutivePreview | null>(null);
 
     // Stance analysis state
-    const [currentStances, setCurrentStances] = useState<CurrentStanceAnalysisItem[]>([]);
-    const [stancePreviews, setStancePreviews] = useState<StanceAnalysisPreviewItem[]>([]);
-    const [selectedStanceIds, setSelectedStanceIds] = useState<Set<number>>(new Set());
+    // Enrichment state (stance_analysis, opinionated_summary, salience_score, highlight_blurb)
+    const [enrichmentArticles, setEnrichmentArticles] = useState<EnrichmentArticleItem[]>([]);
+    const [enrichmentPreviews, setEnrichmentPreviews] = useState<EnrichmentPreviewItem[]>([]);
+    const [selectedEnrichmentIds, setSelectedEnrichmentIds] = useState<Set<number>>(new Set());
 
     // Reset state when modal opens
     useEffect(() => {
@@ -114,43 +104,25 @@ export default function ApplyToReportModal({
             setReportName('');
             setError(null);
             setUpdateCount(0);
-            setCurrentArticles([]);
-            setArticlePreviews([]);
-            setSelectedArticleIds(new Set());
             setCurrentCategories([]);
             setCategoryPreviews([]);
             setSelectedCategoryIds(new Set());
             setCurrentExecutiveSummary(null);
             setExecutivePreview(null);
-            setCurrentStances([]);
-            setStancePreviews([]);
-            setSelectedStanceIds(new Set());
+            setEnrichmentArticles([]);
+            setEnrichmentPreviews([]);
+            setSelectedEnrichmentIds(new Set());
 
             // Fetch current data based on prompt type
-            if (promptType === 'article_summary') {
-                fetchCurrentArticleSummaries();
+            if (promptType === 'article_summary' || promptType === 'stance_analysis' || promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') {
+                fetchCurrentEnrichments();
             } else if (promptType === 'category_summary') {
                 fetchCurrentCategorySummaries();
             } else if (promptType === 'executive_summary') {
                 fetchCurrentExecutiveSummary();
-            } else if (promptType === 'stance_analysis') {
-                fetchCurrentStanceAnalysis();
             }
         }
     }, [isOpen, reportId, promptType]);
-
-    const fetchCurrentArticleSummaries = async () => {
-        try {
-            const response = await getCurrentArticleSummaries(reportId);
-            setReportName(response.report_name);
-            setCurrentArticles(response.articles);
-            setStage('review');
-        } catch (err: any) {
-            console.error('Error fetching current summaries:', err);
-            setError(err.message || 'Failed to load current summaries');
-            setStage('review');
-        }
-    };
 
     const fetchCurrentCategorySummaries = async () => {
         try {
@@ -178,15 +150,15 @@ export default function ApplyToReportModal({
         }
     };
 
-    const fetchCurrentStanceAnalysis = async () => {
+    const fetchCurrentEnrichments = async () => {
         try {
-            const response = await getCurrentStanceAnalysis(reportId);
+            const response = await getCurrentEnrichments(reportId, promptType as EnrichmentType);
             setReportName(response.report_name);
-            setCurrentStances(response.articles);
+            setEnrichmentArticles(response.articles);
             setStage('review');
         } catch (err: any) {
-            console.error('Error fetching current stance analysis:', err);
-            setError(err.message || 'Failed to load current stance analysis');
+            console.error('Error fetching current enrichments:', err);
+            setError(err.message || 'Failed to load current data');
             setStage('review');
         }
     };
@@ -198,15 +170,15 @@ export default function ApplyToReportModal({
         try {
             const requestBody = { prompt, llm_config: llmConfig };
 
-            if (promptType === 'article_summary') {
-                const response = await previewArticleSummaries(reportId, requestBody);
-                setArticlePreviews(response.previews);
+            if (promptType === 'article_summary' || promptType === 'stance_analysis' || promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') {
+                const response = await previewEnrichments(reportId, promptType as EnrichmentType, requestBody);
+                setEnrichmentPreviews(response.previews);
                 const allSuccessful = new Set(
                     response.previews
-                        .filter(p => p.new_summary && !p.error)
+                        .filter(p => p.new_value != null && !p.error)
                         .map(p => p.article_id)
                 );
-                setSelectedArticleIds(allSuccessful);
+                setSelectedEnrichmentIds(allSuccessful);
                 setStage('compare');
 
             } else if (promptType === 'category_summary') {
@@ -231,16 +203,6 @@ export default function ApplyToReportModal({
                 });
                 setStage('compare');
 
-            } else if (promptType === 'stance_analysis') {
-                const response = await previewStanceAnalysis(reportId, requestBody);
-                setStancePreviews(response.previews);
-                const allSuccessful = new Set(
-                    response.previews
-                        .filter(p => p.new_stance && !p.error)
-                        .map(p => p.article_id)
-                );
-                setSelectedStanceIds(allSuccessful);
-                setStage('compare');
             }
         } catch (err: any) {
             console.error('Error generating preview:', err);
@@ -254,21 +216,21 @@ export default function ApplyToReportModal({
         setError(null);
 
         try {
-            if (promptType === 'article_summary') {
-                if (selectedArticleIds.size === 0) {
+            if (promptType === 'article_summary' || promptType === 'stance_analysis' || promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') {
+                if (selectedEnrichmentIds.size === 0) {
                     showErrorToast(new Error('No articles selected'), 'Please select at least one article');
                     setStage('compare');
                     return;
                 }
 
-                const updates = articlePreviews
-                    .filter(p => selectedArticleIds.has(p.article_id) && p.new_summary)
+                const updates = enrichmentPreviews
+                    .filter(p => selectedEnrichmentIds.has(p.article_id) && p.new_value != null)
                     .map(p => ({
                         article_id: p.article_id,
-                        ai_summary: p.new_summary!
+                        value: p.new_value,
                     }));
 
-                const result = await batchUpdateArticleSummaries(reportId, { updates });
+                const result = await batchUpdateEnrichments(reportId, promptType as EnrichmentType, { updates });
                 setUpdateCount(result.updated_count);
 
             } else if (promptType === 'category_summary') {
@@ -298,22 +260,6 @@ export default function ApplyToReportModal({
                 await saveExecutiveSummary(reportId, { summary: executivePreview.new });
                 setUpdateCount(1);
 
-            } else if (promptType === 'stance_analysis') {
-                if (selectedStanceIds.size === 0) {
-                    showErrorToast(new Error('No articles selected'), 'Please select at least one article');
-                    setStage('compare');
-                    return;
-                }
-
-                const updates = stancePreviews
-                    .filter(p => selectedStanceIds.has(p.article_id) && p.new_stance)
-                    .map(p => ({
-                        article_id: p.article_id,
-                        stance_analysis: p.new_stance!
-                    }));
-
-                const result = await batchUpdateStanceAnalysis(reportId, { updates });
-                setUpdateCount(result.updated_count);
             }
 
             setStage('success');
@@ -322,18 +268,6 @@ export default function ApplyToReportModal({
             setError(err.message || 'Failed to apply changes');
             setStage('compare');
         }
-    };
-
-    const handleToggleArticleSelection = (articleId: number) => {
-        setSelectedArticleIds(prev => {
-            const next = new Set(prev);
-            if (next.has(articleId)) {
-                next.delete(articleId);
-            } else {
-                next.add(articleId);
-            }
-            return next;
-        });
     };
 
     const handleToggleCategorySelection = (categoryId: string) => {
@@ -346,19 +280,6 @@ export default function ApplyToReportModal({
             }
             return next;
         });
-    };
-
-    const handleSelectAllArticles = () => {
-        const allSuccessful = new Set(
-            articlePreviews
-                .filter(p => p.new_summary && !p.error)
-                .map(p => p.article_id)
-        );
-        setSelectedArticleIds(allSuccessful);
-    };
-
-    const handleSelectNoneArticles = () => {
-        setSelectedArticleIds(new Set());
     };
 
     const handleSelectAllCategories = () => {
@@ -374,30 +295,6 @@ export default function ApplyToReportModal({
         setSelectedCategoryIds(new Set());
     };
 
-    const handleToggleStanceSelection = (articleId: number) => {
-        setSelectedStanceIds(prev => {
-            const next = new Set(prev);
-            if (next.has(articleId)) {
-                next.delete(articleId);
-            } else {
-                next.add(articleId);
-            }
-            return next;
-        });
-    };
-
-    const handleSelectAllStances = () => {
-        const allSuccessful = new Set(
-            stancePreviews
-                .filter(p => p.new_stance && !p.error)
-                .map(p => p.article_id)
-        );
-        setSelectedStanceIds(allSuccessful);
-    };
-
-    const handleSelectNoneStances = () => {
-        setSelectedStanceIds(new Set());
-    };
 
     if (!isOpen) return null;
 
@@ -407,6 +304,10 @@ export default function ApplyToReportModal({
             case 'category_summary': return 'Apply Category Summaries';
             case 'executive_summary': return 'Apply Executive Summary';
             case 'stance_analysis': return 'Apply Litigation Implications';
+            case 'opinionated_summary': return 'Apply Opinionated Summaries';
+            case 'salience_score': return 'Apply Salience Scores';
+            case 'highlight_blurb': return 'Apply Highlight Blurbs';
+            default: return 'Apply Changes';
         }
     };
 
@@ -416,17 +317,15 @@ export default function ApplyToReportModal({
             case 'category_summary': return 'category';
             case 'executive_summary': return 'executive';
             case 'stance_analysis': return 'litigation implications';
+            case 'opinionated_summary': return 'opinionated summary';
+            case 'salience_score': return 'salience score';
+            case 'highlight_blurb': return 'highlight blurb';
+            default: return 'item';
         }
     };
 
-    const articlesWithSummaries = currentArticles.filter(a => a.current_summary).length;
-    const articleSuccessCount = articlePreviews.filter(p => p.new_summary && !p.error).length;
-    const articleErrorCount = articlePreviews.filter(p => p.error).length;
     const categorySuccessCount = categoryPreviews.filter(p => p.new_summary && !p.error).length;
     const categoryErrorCount = categoryPreviews.filter(p => p.error).length;
-    const stancesWithAnalysis = currentStances.filter(s => s.current_stance).length;
-    const stanceSuccessCount = stancePreviews.filter(p => p.new_stance && !p.error).length;
-    const stanceErrorCount = stancePreviews.filter(p => p.error).length;
 
     return (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
@@ -467,8 +366,8 @@ export default function ApplyToReportModal({
                         </div>
                     )}
 
-                    {/* Review Stage - Article Summary */}
-                    {stage === 'review' && promptType === 'article_summary' && (
+                    {/* Review Stage - Article Summary — REMOVED, use generic enrichment review */}
+                    {false && (
                         <div className="space-y-4">
                             <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
                                 <div className="flex items-center gap-4">
@@ -681,26 +580,22 @@ export default function ApplyToReportModal({
                         </div>
                     )}
 
-                    {/* Review Stage - Stance Analysis */}
-                    {stage === 'review' && promptType === 'stance_analysis' && (
+                    {/* Enrichment prompt types — review stage with article list */}
+                    {stage === 'review' && (promptType === 'article_summary' || promptType === 'stance_analysis' || promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') && (
                         <div className="space-y-4">
                             <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
-                                <div className="flex items-center gap-4">
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">
-                                        <span className="font-medium text-gray-900 dark:text-white">{currentStances.length}</span> articles
-                                    </span>
-                                    <span className="text-sm text-gray-600 dark:text-gray-400">
-                                        <DocumentMagnifyingGlassIcon className="h-4 w-4 inline mr-1" />
-                                        {stancesWithAnalysis} with litigation implications
-                                    </span>
-                                </div>
+                                <span className="text-sm text-gray-600 dark:text-gray-400">
+                                    <span className="font-medium text-gray-900 dark:text-white">{enrichmentArticles.length}</span> articles
+                                    {' \u2014 '}
+                                    <span className="font-medium">{enrichmentArticles.filter(a => a.current_value != null).length}</span> with existing values
+                                </span>
                                 <button
                                     onClick={handleGeneratePreview}
-                                    disabled={currentStances.length === 0}
-                                    className="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                                    disabled={enrichmentArticles.length === 0}
+                                    className="px-5 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
                                 >
                                     <SparklesIcon className="h-5 w-5" />
-                                    Generate Litigation Implications
+                                    Generate New Values
                                 </button>
                             </div>
 
@@ -710,51 +605,25 @@ export default function ApplyToReportModal({
                                 </div>
                             )}
 
-                            {currentStances.length === 0 && !error && (
-                                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                                    No articles found in this report.
-                                </div>
-                            )}
-
                             <div className="space-y-3">
-                                {currentStances.map((article) => (
-                                    <div
-                                        key={article.article_id}
-                                        className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden"
-                                    >
+                                {enrichmentArticles.map((article) => (
+                                    <div key={article.article_id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                                         <div className="px-4 py-3 bg-gray-50 dark:bg-gray-800">
-                                            <div className="flex items-start justify-between gap-3">
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="font-medium text-gray-900 dark:text-white">
-                                                        {article.title}
-                                                    </p>
-                                                    <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                                        {article.pmid && <span>PMID: {article.pmid}</span>}
-                                                        {article.journal && <span>{article.journal}</span>}
-                                                        {article.pub_year && <span>{getYearString(article.pub_year)}</span>}
-                                                    </div>
-                                                </div>
-                                                {article.current_stance ? (
-                                                    <span className="px-2 py-1 text-xs bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded flex-shrink-0">
-                                                        {(article.current_stance as unknown as StanceAnalysisResult)?.stance || 'Has Analysis'}
-                                                    </span>
-                                                ) : (
-                                                    <span className="px-2 py-1 text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded flex-shrink-0">
-                                                        No Analysis
-                                                    </span>
-                                                )}
+                                            <p className="font-medium text-gray-900 dark:text-white text-sm">{article.title}</p>
+                                            <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                                {article.pmid && <span>PMID: {article.pmid}</span>}
+                                                {article.journal && <span>{article.journal}</span>}
                                             </div>
                                         </div>
                                         <div className="p-4">
-                                            {article.current_stance ? (
-                                                <StanceAnalysisDisplay
-                                                    result={article.current_stance as unknown as StanceAnalysisResult}
-                                                    compact={true}
-                                                />
-                                            ) : (
-                                                <p className="text-sm text-gray-400 dark:text-gray-500 italic">
-                                                    No litigation implications available.
+                                            {article.current_value != null ? (
+                                                <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                                                    {typeof article.current_value === 'string'
+                                                        ? article.current_value
+                                                        : JSON.stringify(article.current_value, null, 2)}
                                                 </p>
+                                            ) : (
+                                                <p className="text-sm text-gray-400 dark:text-gray-500 italic">No value yet</p>
                                             )}
                                         </div>
                                     </div>
@@ -774,14 +643,14 @@ export default function ApplyToReportModal({
                                 {promptType === 'article_summary' && `Processing ${currentArticles.length} articles.`}
                                 {promptType === 'category_summary' && `Processing ${currentCategories.length} categories.`}
                                 {promptType === 'executive_summary' && 'Processing executive summary.'}
-                                {promptType === 'stance_analysis' && `Analyzing ${currentStances.length} articles.`}
+                                {promptType === 'stance_analysis' && `Analyzing ${enrichmentArticles.length} articles.`}
                                 {' '}This may take a moment.
                             </p>
                         </div>
                     )}
 
-                    {/* Compare Stage - Article Summary */}
-                    {stage === 'compare' && promptType === 'article_summary' && (
+                    {/* Compare Stage - Article Summary (REMOVED — handled by generic enrichment compare) */}
+                    {false && promptType === 'article_summary__removed' && (
                         <div className="space-y-4">
                             <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
                                 <div className="flex items-center gap-4">
@@ -1042,117 +911,82 @@ export default function ApplyToReportModal({
                         </div>
                     )}
 
-                    {/* Compare Stage - Stance Analysis */}
-                    {stage === 'compare' && promptType === 'stance_analysis' && (
+                    {/* Enrichment Compare Stage */}
+                    {stage === 'compare' && (promptType === 'article_summary' || promptType === 'stance_analysis' || promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') && (
                         <div className="space-y-4">
                             <div className="flex items-center justify-between pb-4 border-b border-gray-200 dark:border-gray-700">
                                 <div className="flex items-center gap-4">
                                     <span className="text-sm text-gray-600 dark:text-gray-400">
-                                        <span className="font-medium text-gray-900 dark:text-white">{stancePreviews.length}</span> articles
+                                        <span className="font-medium text-gray-900 dark:text-white">
+                                            {enrichmentPreviews.filter(p => p.new_value != null).length}
+                                        </span> of {enrichmentPreviews.length} generated successfully
                                     </span>
-                                    <span className="text-sm text-green-600 dark:text-green-400">
-                                        <CheckCircleIcon className="h-4 w-4 inline mr-1" />
-                                        {stanceSuccessCount} analyzed
-                                    </span>
-                                    {stanceErrorCount > 0 && (
-                                        <span className="text-sm text-red-600 dark:text-red-400">
-                                            <ExclamationTriangleIcon className="h-4 w-4 inline mr-1" />
-                                            {stanceErrorCount} errors
-                                        </span>
-                                    )}
-                                    <span className="text-sm text-indigo-600 dark:text-indigo-400">
-                                        <CheckIcon className="h-4 w-4 inline mr-1" />
-                                        {selectedStanceIds.size} selected
-                                    </span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <button onClick={handleSelectAllStances} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
-                                        Select All
-                                    </button>
-                                    <span className="text-gray-300 dark:text-gray-600">|</span>
-                                    <button onClick={handleSelectNoneStances} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
-                                        Select None
+                                    <button
+                                        onClick={() => {
+                                            const all = new Set(enrichmentPreviews.filter(p => p.new_value != null).map(p => p.article_id));
+                                            setSelectedEnrichmentIds(prev => prev.size === all.size ? new Set() : all);
+                                        }}
+                                        className="text-xs text-purple-600 dark:text-purple-400 hover:underline"
+                                    >
+                                        {selectedEnrichmentIds.size === enrichmentPreviews.filter(p => p.new_value != null).length ? 'Deselect All' : 'Select All'}
                                     </button>
                                 </div>
                             </div>
 
-                            {error && (
-                                <div className="p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 rounded-lg text-sm">
-                                    {error}
-                                </div>
-                            )}
-
-                            <div className="space-y-4">
-                                {stancePreviews.map((preview) => (
-                                    <div
-                                        key={preview.article_id}
-                                        className={`border rounded-lg overflow-hidden ${
-                                            selectedStanceIds.has(preview.article_id)
-                                                ? 'border-indigo-500 dark:border-indigo-400'
-                                                : 'border-gray-200 dark:border-gray-700'
-                                        }`}
-                                    >
+                            <div className="space-y-3">
+                                {enrichmentPreviews.map((preview) => (
+                                    <div key={preview.article_id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                                         <div
-                                            className={`px-4 py-3 flex items-center gap-3 cursor-pointer ${
-                                                selectedStanceIds.has(preview.article_id)
-                                                    ? 'bg-indigo-50 dark:bg-indigo-900/20'
+                                            className={`px-4 py-3 flex items-center justify-between cursor-pointer ${
+                                                selectedEnrichmentIds.has(preview.article_id)
+                                                    ? 'bg-purple-50 dark:bg-purple-900/20'
                                                     : 'bg-gray-50 dark:bg-gray-800'
                                             }`}
-                                            onClick={() => preview.new_stance && !preview.error && handleToggleStanceSelection(preview.article_id)}
+                                            onClick={() => {
+                                                if (preview.new_value == null) return;
+                                                setSelectedEnrichmentIds(prev => {
+                                                    const next = new Set(prev);
+                                                    if (next.has(preview.article_id)) next.delete(preview.article_id);
+                                                    else next.add(preview.article_id);
+                                                    return next;
+                                                });
+                                            }}
                                         >
-                                            <div className={`w-5 h-5 rounded flex items-center justify-center flex-shrink-0 ${
-                                                preview.error
-                                                    ? 'bg-red-100 dark:bg-red-900/30'
-                                                    : !preview.new_stance
-                                                        ? 'bg-gray-100 dark:bg-gray-700'
-                                                        : selectedStanceIds.has(preview.article_id)
-                                                            ? 'bg-indigo-600'
-                                                            : 'border-2 border-gray-300 dark:border-gray-600'
-                                            }`}>
-                                                {preview.error ? (
-                                                    <ExclamationTriangleIcon className="h-3 w-3 text-red-600 dark:text-red-400" />
-                                                ) : !preview.new_stance ? (
-                                                    <MinusCircleIcon className="h-3 w-3 text-gray-400" />
-                                                ) : selectedStanceIds.has(preview.article_id) ? (
-                                                    <CheckIcon className="h-3 w-3 text-white" />
-                                                ) : null}
+                                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                                                {preview.new_value != null ? (
+                                                    selectedEnrichmentIds.has(preview.article_id) ? (
+                                                        <CheckCircleIcon className="h-5 w-5 text-purple-600 flex-shrink-0" />
+                                                    ) : (
+                                                        <MinusCircleIcon className="h-5 w-5 text-gray-400 flex-shrink-0" />
+                                                    )
+                                                ) : (
+                                                    <ExclamationTriangleIcon className="h-5 w-5 text-red-400 flex-shrink-0" />
+                                                )}
+                                                <div className="min-w-0">
+                                                    <p className="font-medium text-gray-900 dark:text-white text-sm truncate">{preview.title}</p>
+                                                    {preview.pmid && <span className="text-xs text-gray-500">PMID: {preview.pmid}</span>}
+                                                </div>
                                             </div>
-                                            <div className="flex-1 min-w-0">
-                                                <p className="font-medium text-gray-900 dark:text-white truncate">{preview.title}</p>
-                                                {preview.pmid && <p className="text-xs text-gray-500 dark:text-gray-400">PMID: {preview.pmid}</p>}
-                                            </div>
-                                            {preview.error ? (
-                                                <span className="px-2 py-1 text-xs bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 rounded">Error</span>
-                                            ) : !preview.new_stance ? (
-                                                <span className="px-2 py-1 text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded">No Result</span>
-                                            ) : (
-                                                <span className="px-2 py-1 text-xs bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded">
-                                                    {(preview.new_stance as unknown as StanceAnalysisResult)?.stance || 'New'}
-                                                </span>
-                                            )}
                                         </div>
-                                        {preview.error && (
-                                            <div className="px-4 py-2 bg-red-50 dark:bg-red-900/10 text-sm text-red-700 dark:text-red-300">{preview.error}</div>
-                                        )}
-                                        {!preview.error && preview.new_stance && (
+                                        {preview.error ? (
+                                            <div className="p-3 bg-red-50 dark:bg-red-900/10 text-red-600 dark:text-red-400 text-xs">
+                                                {preview.error}
+                                            </div>
+                                        ) : preview.new_value != null && (
                                             <div className="grid grid-cols-2 divide-x divide-gray-200 dark:divide-gray-700">
                                                 <div className="p-4">
-                                                    <h5 className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Current</h5>
-                                                    {preview.current_stance ? (
-                                                        <StanceAnalysisDisplay
-                                                            result={preview.current_stance as unknown as StanceAnalysisResult}
-                                                            compact={true}
-                                                        />
-                                                    ) : (
-                                                        <span className="text-sm italic text-gray-400">No current analysis</span>
-                                                    )}
+                                                    <h5 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Current</h5>
+                                                    <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                                                        {preview.current_value != null
+                                                            ? (typeof preview.current_value === 'string' ? preview.current_value : JSON.stringify(preview.current_value, null, 2))
+                                                            : <span className="italic text-gray-400">None</span>}
+                                                    </p>
                                                 </div>
-                                                <div className="p-4 bg-indigo-50/50 dark:bg-indigo-900/10">
-                                                    <h5 className="text-xs font-medium text-indigo-600 dark:text-indigo-400 uppercase tracking-wide mb-2">New</h5>
-                                                    <StanceAnalysisDisplay
-                                                        result={preview.new_stance as unknown as StanceAnalysisResult}
-                                                        compact={true}
-                                                    />
+                                                <div className="p-4 bg-orange-50/50 dark:bg-orange-900/10">
+                                                    <h5 className="text-xs font-medium text-orange-600 dark:text-orange-400 uppercase tracking-wide mb-2">New</h5>
+                                                    <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                                                        {typeof preview.new_value === 'string' ? preview.new_value : JSON.stringify(preview.new_value, null, 2)}
+                                                    </p>
                                                 </div>
                                             </div>
                                         )}
@@ -1173,7 +1007,8 @@ export default function ApplyToReportModal({
                                 {promptType === 'article_summary' && `Saving ${selectedArticleIds.size} article summaries.`}
                                 {promptType === 'category_summary' && `Saving ${selectedCategoryIds.size} category summaries.`}
                                 {promptType === 'executive_summary' && 'Saving executive summary.'}
-                                {promptType === 'stance_analysis' && `Saving ${selectedStanceIds.size} stance analyses.`}
+                                {promptType === 'stance_analysis' && `Saving ${selectedEnrichmentIds.size} stance analyses.`}
+                                {(promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') && `Saving ${selectedEnrichmentIds.size} updates.`}
                             </p>
                         </div>
                     )}
@@ -1191,7 +1026,7 @@ export default function ApplyToReportModal({
                                 ) : promptType === 'stance_analysis' ? (
                                     <>Successfully updated <span className="font-semibold text-green-600 dark:text-green-400">{updateCount}</span> stance {updateCount === 1 ? 'analysis' : 'analyses'}.</>
                                 ) : (
-                                    <>Successfully updated <span className="font-semibold text-green-600 dark:text-green-400">{updateCount}</span> {getItemLabel()} {updateCount === 1 ? 'summary' : 'summaries'}.</>
+                                    <>Successfully updated <span className="font-semibold text-green-600 dark:text-green-400">{updateCount}</span> {getItemLabel()}{updateCount === 1 ? '' : 's'}.</>
                                 )}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -1202,17 +1037,6 @@ export default function ApplyToReportModal({
                 </div>
 
                 {/* Footer */}
-                {stage === 'review' && promptType === 'article_summary' && currentArticles.length > 0 && (
-                    <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
-                        <button onClick={onClose} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
-                            Cancel
-                        </button>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
-                            Click "Generate New Summaries" to create AI summaries using your custom prompt
-                        </p>
-                    </div>
-                )}
-
                 {stage === 'review' && promptType === 'category_summary' && currentCategories.length > 0 && (
                     <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
                         <button onClick={onClose} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
@@ -1235,32 +1059,36 @@ export default function ApplyToReportModal({
                     </div>
                 )}
 
-                {stage === 'review' && promptType === 'stance_analysis' && currentStances.length > 0 && (
+                {stage === 'review' && (promptType === 'article_summary' || promptType === 'stance_analysis' || promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') && enrichmentArticles.length > 0 && (
                     <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
                         <button onClick={onClose} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
                             Cancel
                         </button>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                            Click "Generate Litigation Implications" to analyze articles using your custom prompt
+                            Click "Generate New Values" to preview changes before applying
                         </p>
                     </div>
                 )}
 
-                {stage === 'compare' && promptType === 'article_summary' && (
+                {stage === 'compare' && (promptType === 'article_summary' || promptType === 'stance_analysis' || promptType === 'opinionated_summary' || promptType === 'salience_score' || promptType === 'highlight_blurb') && (
                     <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
                         <button onClick={onClose} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
                             Cancel
                         </button>
-                        <button
-                            onClick={handleApplySelected}
-                            disabled={selectedArticleIds.size === 0}
-                            className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-                        >
-                            <CheckIcon className="h-5 w-5" />
-                            Apply {selectedArticleIds.size} Selected
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <span className="text-sm text-gray-500">{selectedEnrichmentIds.size} selected</span>
+                            <button
+                                onClick={handleApplySelected}
+                                disabled={selectedEnrichmentIds.size === 0}
+                                className="px-5 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                            >
+                                <CheckIcon className="h-5 w-5" />
+                                Apply Selected
+                            </button>
+                        </div>
                     </div>
                 )}
+
 
                 {stage === 'compare' && promptType === 'category_summary' && (
                     <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
@@ -1290,22 +1118,6 @@ export default function ApplyToReportModal({
                         >
                             <CheckIcon className="h-5 w-5" />
                             Apply New Summary
-                        </button>
-                    </div>
-                )}
-
-                {stage === 'compare' && promptType === 'stance_analysis' && (
-                    <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
-                        <button onClick={onClose} className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
-                            Cancel
-                        </button>
-                        <button
-                            onClick={handleApplySelected}
-                            disabled={selectedStanceIds.size === 0}
-                            className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-                        >
-                            <CheckIcon className="h-5 w-5" />
-                            Apply {selectedStanceIds.size} Selected
                         </button>
                     </div>
                 )}

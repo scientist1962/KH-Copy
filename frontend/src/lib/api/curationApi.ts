@@ -862,3 +862,107 @@ export async function batchUpdateStanceAnalysis(
     );
     return response.data;
 }
+
+// ==================== Enrichment Current/Preview/BatchUpdate ====================
+// Generic endpoints for ai_enrichments (opinionated_summary, salience_score, highlight_blurb)
+
+export type EnrichmentType = 'article_summary' | 'stance_analysis' | 'opinionated_summary' | 'salience_score' | 'highlight_blurb';
+
+export interface EnrichmentArticleItem {
+    article_id: number;
+    title: string;
+    pmid: string | null;
+    journal: string | null;
+    pub_year: number | null;
+    current_value: any;
+}
+
+export interface CurrentEnrichmentsResponse {
+    report_id: number;
+    report_name: string;
+    enrichment_type: string;
+    total_articles: number;
+    articles: EnrichmentArticleItem[];
+}
+
+export interface EnrichmentPreviewItem {
+    article_id: number;
+    title: string;
+    pmid: string | null;
+    current_value: any;
+    new_value: any;
+    error: string | null;
+}
+
+export interface PreviewEnrichmentsResponse {
+    report_id: number;
+    enrichment_type: string;
+    total_articles: number;
+    previews: EnrichmentPreviewItem[];
+}
+
+export interface EnrichmentUpdateItem {
+    article_id: number;
+    value: any;
+}
+
+export interface BatchUpdateEnrichmentsResponse {
+    report_id: number;
+    enrichment_type: string;
+    updated_count: number;
+}
+
+export async function getCurrentEnrichments(
+    reportId: number,
+    enrichmentType: EnrichmentType
+): Promise<CurrentEnrichmentsResponse> {
+    const response = await api.get<CurrentEnrichmentsResponse>(
+        `${BASE_PATH}/${reportId}/enrichments/${enrichmentType}/current`
+    );
+    return response.data;
+}
+
+export async function previewEnrichments(
+    reportId: number,
+    enrichmentType: EnrichmentType,
+    request: { prompt: PromptTemplate; llm_config?: RegenerateSummariesLLMConfig }
+): Promise<PreviewEnrichmentsResponse> {
+    const response = await api.post<PreviewEnrichmentsResponse>(
+        `${BASE_PATH}/${reportId}/enrichments/${enrichmentType}/preview`,
+        request
+    );
+    return response.data;
+}
+
+export async function batchUpdateEnrichments(
+    reportId: number,
+    enrichmentType: EnrichmentType,
+    request: { updates: EnrichmentUpdateItem[] }
+): Promise<BatchUpdateEnrichmentsResponse> {
+    const response = await api.post<BatchUpdateEnrichmentsResponse>(
+        `${BASE_PATH}/${reportId}/enrichments/${enrichmentType}/batch-update`,
+        request
+    );
+    return response.data;
+}
+
+// ==================== Highlights Regeneration ====================
+
+export interface RegenerateHighlightsResponse {
+    highlights: Array<Record<string, any>>;
+    opinionated_count: number;
+    salience_count: number;
+}
+
+/**
+ * Regenerate the full highlights chain for a report:
+ * opinionated summaries → salience scores → top-5 selection → blurbs.
+ */
+export async function regenerateHighlights(
+    reportId: number
+): Promise<RegenerateHighlightsResponse> {
+    const response = await api.post<RegenerateHighlightsResponse>(
+        `${BASE_PATH}/${reportId}/regenerate/highlights`
+    );
+    return response.data;
+}

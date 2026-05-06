@@ -23,7 +23,25 @@ export type ApprovalStatus = 'awaiting_approval' | 'approved' | 'rejected';
 export interface ArticleEnrichments {
     stance_analysis?: StanceAnalysisResult;
     summary?: string;  // AI-generated summary of the article
-    // Add other enrichment types here as needed
+    opinionated_summary?: string;  // Summary written through the stance lens
+    salience_score?: number;  // 0.0-1.0: how much this article stands out
+    salience_reason?: string;  // Why it does or doesn't stand out
+}
+
+/** A single highlight in the report's highlights list */
+export interface ReportHighlight {
+    article_id: number;
+    pmid?: string;
+    headline: string;  // 5-9 word plain-English headline
+    takeaway: string;  // 10-20 word takeaway with concrete number if available
+    article_ref: {
+        first_author: string;
+        title: string;
+        journal: string;
+        pub_date: string;  // YYYY, YYYY-MM, or YYYY-MM-DD
+    };
+    salience_score: number;
+    category_id?: string;
 }
 
 export interface ReportArticle {
@@ -61,6 +79,14 @@ export interface ReportArticle {
 // REPORT (Main Type)
 // ============================================================================
 
+/** Typed structure for report.enrichments JSON */
+export interface ReportEnrichments {
+    executive_summary?: string;
+    category_summaries?: Record<string, string>;  // category_id → summary text
+    highlights?: ReportHighlight[];
+    [key: string]: unknown;  // Allow additional keys for forward compat
+}
+
 export interface Report {
     report_id: number;
     user_id: number;
@@ -77,7 +103,7 @@ export interface Report {
     // Pipeline execution metadata
     run_type?: string | null;  // 'test', 'scheduled', or 'manual'
     retrieval_params?: Record<string, any>;  // Input parameters: start_date, end_date, etc.
-    enrichments?: Record<string, any>;  // LLM-generated content: executive_summary, category_summaries
+    enrichments?: ReportEnrichments;  // LLM-generated content
     pipeline_metrics?: Record<string, any>;  // Execution metadata: counts, timing, etc.
     pipeline_execution_id?: string | null;  // UUID linking to WIP data
     // Coverage period (from pipeline_execution)

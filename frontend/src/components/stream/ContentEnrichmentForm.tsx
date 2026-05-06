@@ -27,7 +27,8 @@ import {
     ArrowsPointingOutIcon,
     ArrowsPointingInIcon,
     XMarkIcon,
-    TrashIcon
+    TrashIcon,
+    InformationCircleIcon,
 } from '@heroicons/react/24/outline';
 import {
     promptTestingApi,
@@ -51,7 +52,7 @@ interface PromptSuggestion {
 }
 
 interface AppliedPromptSuggestions {
-    prompt_type: 'executive_summary' | 'category_summary' | 'article_summary';
+    prompt_type: PromptType;
     suggestions: PromptSuggestion[];
 }
 
@@ -63,7 +64,39 @@ interface ContentEnrichmentFormProps {
     onSuggestionsApplied?: () => void;
 }
 
-type PromptType = 'executive_summary' | 'category_summary' | 'article_summary';
+type PromptType = 'executive_summary' | 'category_summary' | 'article_summary' | 'stance_analysis' | 'opinionated_summary' | 'salience_score' | 'highlight_blurb';
+
+/** Display names for prompt types — single source of truth */
+const PROMPT_TYPE_LABELS: Record<PromptType, string> = {
+    executive_summary: 'Executive Summary',
+    category_summary: 'Category Summary',
+    article_summary: 'Article Summary',
+    stance_analysis: 'Stance Analysis',
+    opinionated_summary: 'Opinionated Summary',
+    salience_score: 'Salience Score',
+    highlight_blurb: 'Highlight Blurb',
+};
+
+/** Short labels for compact displays (tabs, history) */
+const PROMPT_TYPE_SHORT_LABELS: Record<PromptType, string> = {
+    executive_summary: 'Executive',
+    category_summary: 'Category',
+    article_summary: 'Article',
+    stance_analysis: 'Stance',
+    opinionated_summary: 'Opinionated',
+    salience_score: 'Salience',
+    highlight_blurb: 'Blurb',
+};
+
+/** Article-level prompt types — shown with article selector, in dependency order */
+const ARTICLE_LEVEL_TYPES: PromptType[] = ['article_summary', 'stance_analysis', 'opinionated_summary', 'salience_score', 'highlight_blurb'];
+
+/** Report-level prompt types */
+const REPORT_LEVEL_TYPES: PromptType[] = ['category_summary', 'executive_summary'];
+
+/** All prompt types */
+const ALL_PROMPT_TYPES: PromptType[] = [...ARTICLE_LEVEL_TYPES, ...REPORT_LEVEL_TYPES];
+
 type ResultsPaneMode = 'collapsed' | 'side' | 'full';
 
 interface HistoryEntry {
@@ -107,12 +140,20 @@ export default function ContentEnrichmentForm({
     const [historyByType, setHistoryByType] = useState<Record<PromptType, HistoryEntry[]>>({
         executive_summary: [],
         category_summary: [],
-        article_summary: []
+        article_summary: [],
+        stance_analysis: [],
+        opinionated_summary: [],
+        salience_score: [],
+        highlight_blurb: [],
     });
     const [historyIndexByType, setHistoryIndexByType] = useState<Record<PromptType, number>>({
         executive_summary: -1,
         category_summary: -1,
-        article_summary: -1
+        article_summary: -1,
+        stance_analysis: -1,
+        opinionated_summary: -1,
+        salience_score: -1,
+        highlight_blurb: -1,
     });
     const [nextHistoryId, setNextHistoryId] = useState(1);
 
@@ -130,6 +171,7 @@ export default function ContentEnrichmentForm({
     const [showRenderedPrompts, setShowRenderedPrompts] = useState(false);
     const [isMaximized, setIsMaximized] = useState(false);
     const [showResetConfirm, setShowResetConfirm] = useState(false);
+    const [showPipelineHelp, setShowPipelineHelp] = useState(false);
 
     // Apply to Report modal state
     const [showApplyModal, setShowApplyModal] = useState(false);
@@ -264,8 +306,7 @@ export default function ContentEnrichmentForm({
 
     // Check if all prompts are using defaults
     const allPromptsUsingDefaults = useCallback(() => {
-        return (['executive_summary', 'category_summary', 'article_summary'] as PromptType[])
-            .every(pt => isPromptUsingDefault(pt));
+        return ALL_PROMPT_TYPES.every(pt => isPromptUsingDefault(pt));
     }, [isPromptUsingDefault]);
 
     // Reset current prompt to defaults (with confirmation)
@@ -334,7 +375,7 @@ export default function ContentEnrichmentForm({
                     request.category_id = selectedCategoryId;
                     dataSource.categoryId = selectedCategoryId;
                 }
-                if (activePromptType === 'article_summary') {
+                if (ARTICLE_LEVEL_TYPES.includes(activePromptType)) {
                     request.article_index = selectedArticleIndex;
                 }
             } else if (testMode === 'paste' && pastedData) {
@@ -528,7 +569,7 @@ export default function ContentEnrichmentForm({
                             <div className="flex items-center gap-2">
                                 <span className="font-medium">{formatTimestamp(entry.timestamp)}</span>
                                 <span className="px-1.5 py-0.5 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 rounded">
-                                    {entry.promptType === 'executive_summary' ? 'Executive' : entry.promptType === 'category_summary' ? 'Category' : 'Article'}
+                                    {PROMPT_TYPE_SHORT_LABELS[entry.promptType]}
                                 </span>
                                 {entry.dataSource.type === 'report' && (
                                     <span className="text-gray-400">
@@ -594,11 +635,40 @@ export default function ContentEnrichmentForm({
                             <div className="flex flex-col">
                                 <h5 className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-2 uppercase tracking-wide">
                                     LLM Response
+                                    {entry.promptType && (
+                                        <span className="ml-2 text-gray-400 normal-case tracking-normal">
+                                            ({PROMPT_TYPE_LABELS[entry.promptType]})
+                                        </span>
+                                    )}
                                 </h5>
                                 <div className={`bg-green-50 dark:bg-green-900/20 rounded-lg p-4 border border-green-200 dark:border-green-800 overflow-y-auto resize-y ${isFullMode ? 'min-h-[300px] flex-1' : 'min-h-[200px]'}`}>
-                                    <p className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
-                                        {testResult.llm_response}
-                                    </p>
+                                    {(() => {
+                                        // Try parsing as JSON for structured responses (salience_score, highlight_blurb)
+                                        try {
+                                            const parsed = JSON.parse(testResult.llm_response!);
+                                            if (typeof parsed === 'object' && parsed !== null) {
+                                                return (
+                                                    <div className="space-y-3">
+                                                        {Object.entries(parsed).map(([key, value]) => (
+                                                            <div key={key}>
+                                                                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{key.replace(/_/g, ' ')}</span>
+                                                                <p className="text-sm text-gray-800 dark:text-gray-200 mt-0.5">
+                                                                    {typeof value === 'number' ? value.toFixed(2) : String(value)}
+                                                                </p>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                );
+                                            }
+                                        } catch {
+                                            // Not JSON — render as text
+                                        }
+                                        return (
+                                            <p className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap">
+                                                {testResult.llm_response}
+                                            </p>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         )}
@@ -724,46 +794,142 @@ export default function ContentEnrichmentForm({
                     </div>
                 )}
 
+                {/* Pipeline Help */}
+                <div className="mt-4 flex-shrink-0">
+                    <button
+                        type="button"
+                        onClick={() => setShowPipelineHelp(!showPipelineHelp)}
+                        className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+                    >
+                        <InformationCircleIcon className="h-4 w-4" />
+                        <span>How the highlights pipeline works</span>
+                        {showPipelineHelp ? (
+                            <ChevronDownIcon className="h-3 w-3" />
+                        ) : (
+                            <ChevronRightIcon className="h-3 w-3" />
+                        )}
+                    </button>
+                    {showPipelineHelp && (
+                        <div className="mt-2 bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-lg p-4 text-xs leading-relaxed">
+                            <p className="text-gray-700 dark:text-gray-300 mb-3">Each article flows through a chain of prompts. Each step uses only outputs from earlier steps.</p>
+
+                            {/* Legend */}
+                            <div className="flex gap-4 mb-3 text-[10px]">
+                                <span className="flex items-center gap-1">
+                                    <span className="inline-block w-2 h-2 rounded-sm bg-amber-500"></span>
+                                    <span className="text-gray-500 dark:text-gray-400">Prompt (editable)</span>
+                                </span>
+                                <span className="flex items-center gap-1">
+                                    <span className="inline-block w-2 h-2 rounded-sm bg-emerald-500"></span>
+                                    <span className="text-gray-500 dark:text-gray-400">Output (data product)</span>
+                                </span>
+                                <span className="flex items-center gap-1">
+                                    <span className="inline-block w-2 h-2 rounded-sm bg-blue-400"></span>
+                                    <span className="text-gray-500 dark:text-gray-400">Raw input</span>
+                                </span>
+                            </div>
+
+                            <table className="w-full text-[11px] border-collapse">
+                                <thead>
+                                    <tr className="text-left text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
+                                        <th className="pb-1 pr-2 w-6">#</th>
+                                        <th className="pb-1 pr-3">Inputs</th>
+                                        <th className="pb-1 pr-3">Prompt</th>
+                                        <th className="pb-1">Output</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="font-mono">
+                                    <tr className="border-b border-gray-100 dark:border-gray-700/50">
+                                        <td className="py-1.5 pr-2 text-gray-400">1</td>
+                                        <td className="py-1.5 pr-3"><span className="text-blue-500 dark:text-blue-400">Title</span> + <span className="text-blue-500 dark:text-blue-400">Abstract</span></td>
+                                        <td className="py-1.5 pr-3"><span className="text-amber-600 dark:text-amber-400 font-semibold">Article Summary</span></td>
+                                        <td className="py-1.5"><span className="text-emerald-600 dark:text-emerald-400">Article Summary</span></td>
+                                    </tr>
+                                    <tr className="border-b border-gray-100 dark:border-gray-700/50">
+                                        <td className="py-1.5 pr-2 text-gray-400">2</td>
+                                        <td className="py-1.5 pr-3"><span className="text-blue-500 dark:text-blue-400">Title</span>, <span className="text-blue-500 dark:text-blue-400">Abstract</span>, <span className="text-emerald-600 dark:text-emerald-400">Article Summary</span>, <span className="text-blue-500 dark:text-blue-400">Stream Purpose</span></td>
+                                        <td className="py-1.5 pr-3"><span className="text-amber-600 dark:text-amber-400 font-semibold">Stance Analysis</span></td>
+                                        <td className="py-1.5"><span className="text-emerald-600 dark:text-emerald-400">Stance Analysis</span></td>
+                                    </tr>
+                                    <tr className="border-b border-gray-100 dark:border-gray-700/50">
+                                        <td className="py-1.5 pr-2 text-gray-400">3</td>
+                                        <td className="py-1.5 pr-3"><span className="text-blue-500 dark:text-blue-400">Title</span>, <span className="text-blue-500 dark:text-blue-400">Abstract</span>, <span className="text-emerald-600 dark:text-emerald-400">Article Summary</span>, <span className="text-emerald-600 dark:text-emerald-400">Stance Analysis</span></td>
+                                        <td className="py-1.5 pr-3"><span className="text-amber-600 dark:text-amber-400 font-semibold">Filter Criteria</span></td>
+                                        <td className="py-1.5"><span className="text-emerald-600 dark:text-emerald-400">Relevance Score</span> + <span className="text-emerald-600 dark:text-emerald-400">Relevance Reason</span></td>
+                                    </tr>
+                                    <tr className="border-b border-gray-100 dark:border-gray-700/50">
+                                        <td className="py-1.5 pr-2 text-gray-400">4a</td>
+                                        <td className="py-1.5 pr-3"><span className="text-blue-500 dark:text-blue-400">Title</span>, <span className="text-blue-500 dark:text-blue-400">Abstract</span>, <span className="text-emerald-600 dark:text-emerald-400">Article Summary</span>, <span className="text-emerald-600 dark:text-emerald-400">Stance Analysis</span>, <span className="text-emerald-600 dark:text-emerald-400">Relevance Reason</span></td>
+                                        <td className="py-1.5 pr-3"><span className="text-amber-600 dark:text-amber-400 font-semibold">Opinionated Summary</span></td>
+                                        <td className="py-1.5"><span className="text-emerald-600 dark:text-emerald-400">Opinionated Summary</span></td>
+                                    </tr>
+                                    <tr className="border-b border-gray-100 dark:border-gray-700/50">
+                                        <td className="py-1.5 pr-2 text-gray-400">4b</td>
+                                        <td className="py-1.5 pr-3"><span className="text-blue-500 dark:text-blue-400">Title</span>, <span className="text-emerald-600 dark:text-emerald-400">Article Summary</span>, <span className="text-emerald-600 dark:text-emerald-400">Relevance Reason</span>, <span className="text-emerald-600 dark:text-emerald-400">Stance Analysis</span></td>
+                                        <td className="py-1.5 pr-3"><span className="text-amber-600 dark:text-amber-400 font-semibold">Salience Score</span></td>
+                                        <td className="py-1.5"><span className="text-emerald-600 dark:text-emerald-400">Salience Score</span></td>
+                                    </tr>
+                                    <tr className="border-b border-gray-100 dark:border-gray-700/50">
+                                        <td className="py-1.5 pr-2 text-gray-400">5</td>
+                                        <td className="py-1.5 pr-3"><span className="text-emerald-600 dark:text-emerald-400">Salience Score</span> + Categories</td>
+                                        <td className="py-1.5 pr-3 text-gray-400 italic">Top-5 Selection (algorithm)</td>
+                                        <td className="py-1.5"><span className="text-emerald-600 dark:text-emerald-400">Selected Articles</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td className="py-1.5 pr-2 text-gray-400">6</td>
+                                        <td className="py-1.5 pr-3"><span className="text-blue-500 dark:text-blue-400">Title</span>, <span className="text-blue-500 dark:text-blue-400">Abstract</span>, <span className="text-emerald-600 dark:text-emerald-400">Opinionated Summary</span>, <span className="text-emerald-600 dark:text-emerald-400">Relevance Reason</span></td>
+                                        <td className="py-1.5 pr-3"><span className="text-amber-600 dark:text-amber-400 font-semibold">Highlight Blurb</span></td>
+                                        <td className="py-1.5"><span className="text-emerald-600 dark:text-emerald-400">Highlight Blurb</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <p className="mt-3 text-[10px] text-gray-400 dark:text-gray-500"><span className="text-blue-500 dark:text-blue-400">Blue</span> = raw article data (title, abstract). <span className="text-emerald-600 dark:text-emerald-400">Green</span> = derived data from earlier steps. <span className="text-amber-600 dark:text-amber-400">Amber</span> = the prompt. Raw inputs flow through the entire chain — the summary distills but doesn't replace the article.</p>
+                        </div>
+                    )}
+                </div>
+
                 {/* Prompt Type Tabs */}
-                <div className="border-b border-gray-200 dark:border-gray-700 mt-4 flex-shrink-0">
-                    <nav className="-mb-px flex space-x-8">
-                        <button
-                            type="button"
-                            onClick={() => setActivePromptType('executive_summary')}
-                            className={`py-3 px-1 border-b-2 text-sm font-medium ${
-                                activePromptType === 'executive_summary'
-                                    ? 'border-purple-500 text-purple-600 dark:text-purple-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
-                            }`}
-                        >
-                            Executive Summary
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActivePromptType('category_summary')}
-                            className={`py-3 px-1 border-b-2 text-sm font-medium ${
-                                activePromptType === 'category_summary'
-                                    ? 'border-purple-500 text-purple-600 dark:text-purple-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
-                            }`}
-                        >
-                            Category Summary
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActivePromptType('article_summary')}
-                            className={`py-3 px-1 border-b-2 text-sm font-medium ${
-                                activePromptType === 'article_summary'
-                                    ? 'border-purple-500 text-purple-600 dark:text-purple-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
-                            }`}
-                        >
-                            Article Summary
-                        </button>
+                <div className="border-b border-gray-200 dark:border-gray-700 mt-3 flex-shrink-0">
+                    <nav className="-mb-px flex items-center space-x-6">
+                        {/* Article-level prompts — dependency order (most dependencies last) */}
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider">Article</span>
+                        {ARTICLE_LEVEL_TYPES.map(pt => (
+                            <button
+                                key={pt}
+                                type="button"
+                                onClick={() => setActivePromptType(pt)}
+                                className={`py-3 px-1 border-b-2 text-sm font-medium ${
+                                    activePromptType === pt
+                                        ? 'border-purple-500 text-purple-600 dark:text-purple-400'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
+                                }`}
+                            >
+                                {PROMPT_TYPE_LABELS[pt]}
+                            </button>
+                        ))}
+                        <div className="border-l border-gray-300 dark:border-gray-600 h-6 self-center" />
+                        {/* Category + Report level */}
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider">Report</span>
+                        {REPORT_LEVEL_TYPES.map(pt => (
+                            <button
+                                key={pt}
+                                type="button"
+                                onClick={() => setActivePromptType(pt)}
+                                className={`py-3 px-1 border-b-2 text-sm font-medium ${
+                                    activePromptType === pt
+                                        ? 'border-purple-500 text-purple-600 dark:text-purple-400'
+                                        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
+                                }`}
+                            >
+                                {PROMPT_TYPE_LABELS[pt]}
+                            </button>
+                        ))}
                     </nav>
                 </div>
 
-                {/* Three-Panel Layout */}
+                {/* Three-Panel Layout — all prompt types use the shared editor */}
+                {(
                 <div className="flex gap-4 flex-1 min-h-0 mt-4">
                     {/* Left: Slugs Panel (collapsible) */}
                     {slugsPaneCollapsed ? (
@@ -815,6 +981,40 @@ export default function ContentEnrichmentForm({
                                             </span>
                                         </div>
                                     ))}
+
+                                    {/* Output Format */}
+                                    <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
+                                        <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Output Format</span>
+                                        <div className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                                            {(activePromptType === 'article_summary' || activePromptType === 'opinionated_summary') && (
+                                                <p className="italic">Plain text (2-4 sentences)</p>
+                                            )}
+                                            {activePromptType === 'stance_analysis' && (
+                                                <div className="space-y-1 font-mono text-[10px]">
+                                                    <p><span className="text-gray-500">stance:</span> pro-defense | pro-plaintiff | neutral | mixed | unclear</p>
+                                                    <p><span className="text-gray-500">confidence:</span> 0.0 - 1.0</p>
+                                                    <p><span className="text-gray-500">analysis:</span> text</p>
+                                                    <p><span className="text-gray-500">key_factors:</span> string[]</p>
+                                                    <p><span className="text-gray-500">relevant_quotes:</span> string[]</p>
+                                                </div>
+                                            )}
+                                            {activePromptType === 'salience_score' && (
+                                                <div className="space-y-1 font-mono text-[10px]">
+                                                    <p><span className="text-gray-500">score:</span> 0.0 - 1.0</p>
+                                                    <p><span className="text-gray-500">reason:</span> text</p>
+                                                </div>
+                                            )}
+                                            {activePromptType === 'highlight_blurb' && (
+                                                <div className="space-y-1 font-mono text-[10px]">
+                                                    <p><span className="text-gray-500">headline:</span> 5-9 words, plain English</p>
+                                                    <p><span className="text-gray-500">takeaway:</span> 10-20 words</p>
+                                                </div>
+                                            )}
+                                            {(activePromptType === 'category_summary' || activePromptType === 'executive_summary') && (
+                                                <p className="italic">Plain text (multi-paragraph)</p>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -916,7 +1116,7 @@ export default function ContentEnrichmentForm({
                                                 )}
                                             </select>
                                         )}
-                                        {activePromptType === 'article_summary' && selectedReportId && (
+                                        {ARTICLE_LEVEL_TYPES.includes(activePromptType) && selectedReportId && (
                                             <select
                                                 value={selectedArticleIndex}
                                                 onChange={(e) => setSelectedArticleIndex(Number(e.target.value))}
@@ -1126,6 +1326,7 @@ export default function ContentEnrichmentForm({
                         </div>
                     ) : null}
                 </div>
+                )}
             </div>
 
             {/* Full Screen Modal */}
@@ -1139,8 +1340,7 @@ export default function ContentEnrichmentForm({
                                     <DocumentTextIcon className="h-5 w-5 text-green-500" />
                                     Test Results
                                     <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
-                                        ({activePromptType === 'executive_summary' ? 'Executive Summary' :
-                                          activePromptType === 'category_summary' ? 'Category Summary' : 'Article Summary'})
+                                        ({PROMPT_TYPE_LABELS[activePromptType]})
                                     </span>
                                 </h3>
                                 {/* History navigation */}
@@ -1212,9 +1412,7 @@ export default function ContentEnrichmentForm({
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
                     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-6">
                         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                            Reset {activePromptType === 'executive_summary' ? 'Executive Summary' :
-                                   activePromptType === 'category_summary' ? 'Category Summary' :
-                                   'Article Summary'} to Default?
+                            Reset {PROMPT_TYPE_LABELS[activePromptType]} to Default?
                         </h3>
                         <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
                             This will replace the current prompt with the default. Other prompts will not be affected.

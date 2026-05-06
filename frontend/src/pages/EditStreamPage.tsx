@@ -53,6 +53,8 @@ import SemanticSpaceForm from '../components/stream/SemanticSpaceForm';
 import PresentationForm from '../components/stream/PresentationForm';
 import RetrievalConfigForm from '../components/stream/RetrievalConfigForm';
 import TestRefineTab, { ExecuteSubTab } from '../components/stream/TestRefineTab';
+import PhaseConfigForm from '../components/stream/PhaseConfigForm';
+import CurationNotesTab from '../components/stream/CurationNotesTab';
 import { WorkbenchState } from '../components/stream/QueryRefinementWorkbench';
 import ContentEnrichmentForm from '../components/stream/ContentEnrichmentForm';
 import CategorizationPromptForm from '../components/stream/CategorizationPromptForm';
@@ -67,7 +69,7 @@ import RetrievalProposalCard from '../components/chat/RetrievalProposalCard';
 import QuerySuggestionCard from '../components/chat/QuerySuggestionCard';
 import FilterSuggestionCard from '../components/chat/FilterSuggestionCard';
 
-type TabType = 'semantic' | 'retrieval' | 'presentation' | 'enrichment' | 'article-analysis' | 'execute';
+type TabType = 'semantic' | 'retrieval' | 'presentation' | 'enrichment' | 'model-settings' | 'article-analysis' | 'pipeline' | 'curation-notes';
 type PresentationSubTab = 'categories' | 'categorization-prompt';
 
 interface PromptSuggestion {
@@ -633,7 +635,7 @@ export default function EditStreamPage() {
                     entity_id: stream?.stream_id,
                     stream_name: stream?.stream_name,
                     active_tab: activeTab,
-                    active_subtab: activeTab === 'execute' ? executeSubTab : undefined,
+                    active_subtab: activeTab === 'pipeline' ? executeSubTab : undefined,
                     // Tab-specific context
                     current_schema: activeTab === 'semantic' ? {
                         stream_name: form.stream_name,
@@ -860,87 +862,53 @@ export default function EditStreamPage() {
             {/* Scrollable Content */}
             <div className="flex-1 min-h-0 flex flex-col px-6 py-6">
                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 flex-1 min-h-0 flex flex-col">
-                    {/* Tabs */}
+                    {/* Tabs — two groups: Design and Operations */}
                     <div className="border-b border-gray-200 dark:border-gray-700 mb-4 flex-shrink-0">
-                        <nav className="-mb-px flex space-x-6">
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('semantic')}
-                                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'semantic'
-                                    ? 'border-purple-500 text-purple-600 dark:text-purple-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+                        <nav className="-mb-px flex items-center space-x-5">
+                            {/* Design group */}
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider font-semibold">Design</span>
+                            {([
+                                { id: 'semantic' as TabType, label: 'Semantic Space', active: 'border-purple-500 text-purple-600 dark:text-purple-400' },
+                                { id: 'retrieval' as TabType, label: 'Retrieval', active: 'border-blue-500 text-blue-600 dark:text-blue-400' },
+                                { id: 'presentation' as TabType, label: 'Presentation', active: 'border-green-500 text-green-600 dark:text-green-400' },
+                                { id: 'enrichment' as TabType, label: 'Enrichment', active: 'border-purple-500 text-purple-600 dark:text-purple-400' },
+                                { id: 'model-settings' as TabType, label: 'Model Settings', active: 'border-indigo-500 text-indigo-600 dark:text-indigo-400' },
+                            ]).map(tab => (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                                        activeTab === tab.id
+                                            ? tab.active
+                                            : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
                                     }`}
-                            >
-                                <div className="flex flex-col items-start">
-                                    <span>Layer 1: Semantic Space</span>
-                                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400">What information matters</span>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('retrieval')}
-                                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'retrieval'
-                                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+
+                            <div className="border-l border-gray-300 dark:border-gray-600 h-6 self-center mx-1" />
+
+                            {/* Operations group */}
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider font-semibold">Operations</span>
+                            {([
+                                { id: 'pipeline' as TabType, label: 'Pipeline', active: 'border-orange-500 text-orange-600 dark:text-orange-400' },
+                                { id: 'curation-notes' as TabType, label: 'Curation Notes', active: 'border-teal-500 text-teal-600 dark:text-teal-400' },
+                            ]).map(tab => (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                                        activeTab === tab.id
+                                            ? tab.active
+                                            : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
                                     }`}
-                            >
-                                <div className="flex flex-col items-start">
-                                    <span>Layer 2: Retrieval Config</span>
-                                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400">How to find & filter</span>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('presentation')}
-                                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'presentation'
-                                    ? 'border-green-500 text-green-600 dark:text-green-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                                    }`}
-                            >
-                                <div className="flex flex-col items-start">
-                                    <span>Layer 3: Presentation</span>
-                                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400">How to organize results</span>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('enrichment')}
-                                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'enrichment'
-                                    ? 'border-purple-500 text-purple-600 dark:text-purple-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                                    }`}
-                            >
-                                <div className="flex flex-col items-start">
-                                    <span>Layer 4: Content Enrichment</span>
-                                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400">Customize summary prompts</span>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('article-analysis')}
-                                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'article-analysis'
-                                    ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                                    }`}
-                            >
-                                <div className="flex flex-col items-start">
-                                    <span>AI Settings</span>
-                                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400">Litigation implications & Ira</span>
-                                </div>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('execute')}
-                                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === 'execute'
-                                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                                    }`}
-                            >
-                                <div className="flex flex-col items-start">
-                                    <span>Control Panel</span>
-                                    <span className="text-xs font-normal text-gray-500 dark:text-gray-400">Refine queries, models & run pipeline</span>
-                                </div>
-                            </button>
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
                         </nav>
                     </div>
 
@@ -1028,7 +996,7 @@ export default function EditStreamPage() {
                     </form>
                     )}
 
-                    {/* Layer 4: Content Enrichment Tab - outside form, has own save */}
+                    {/* Prompts Tab - outside form, has own save */}
                     {activeTab === 'enrichment' && stream && (
                         <div className="flex-1 min-h-0 flex flex-col">
                             <ContentEnrichmentForm
@@ -1040,38 +1008,46 @@ export default function EditStreamPage() {
                         </div>
                     )}
 
-                    {/* AI Settings Tab - outside form, has own save */}
-                    {activeTab === 'article-analysis' && stream && (
-                        <div className="flex-1 min-h-0 flex flex-col">
-                            <StanceAnalysisPromptForm
-                                streamId={parseInt(streamId!)}
+                    {/* Model Settings Tab */}
+                    {activeTab === 'model-settings' && stream && (
+                        <div className="flex-1 min-h-0 overflow-y-auto">
+                            <PhaseConfigForm
                                 stream={stream}
+                                onConfigUpdate={() => loadResearchStream(parseInt(streamId!))}
+                                canModify={canModify}
                             />
                         </div>
                     )}
 
-                    {/* Control Panel Tab - outside form, has own controls */}
-                    {activeTab === 'execute' && stream && (
+                    {/* Pipeline Tab — workbench + full pipeline execution */}
+                    {activeTab === 'pipeline' && stream && (
                         <div className="flex-1 min-h-0 flex flex-col">
                             <TestRefineTab
-                            streamId={parseInt(streamId!)}
-                            stream={stream}
-                            onStreamUpdate={() => loadResearchStream(parseInt(streamId!))}
-                            canModify={canModify}
-                            onWorkbenchStateChange={setWorkbenchState}
-                            onSubTabChange={setExecuteSubTab}
-                            pendingQueryUpdate={pendingQueryUpdate}
-                            onQueryUpdateApplied={() => setPendingQueryUpdate(null)}
-                            pendingFilterUpdate={pendingFilterUpdate}
-                            onFilterUpdateApplied={() => setPendingFilterUpdate(null)}
+                                streamId={parseInt(streamId!)}
+                                stream={stream}
+                                onStreamUpdate={() => loadResearchStream(parseInt(streamId!))}
+                                canModify={canModify}
+                                onWorkbenchStateChange={setWorkbenchState}
+                                onSubTabChange={setExecuteSubTab}
+                                pendingQueryUpdate={pendingQueryUpdate}
+                                onQueryUpdateApplied={() => setPendingQueryUpdate(null)}
+                                pendingFilterUpdate={pendingFilterUpdate}
+                                onFilterUpdateApplied={() => setPendingFilterUpdate(null)}
                             />
+                        </div>
+                    )}
+
+                    {/* Curation Notes Tab */}
+                    {activeTab === 'curation-notes' && stream && (
+                        <div className="flex-1 min-h-0 overflow-y-auto">
+                            <CurationNotesTab streamId={parseInt(streamId!)} />
                         </div>
                     )}
                 </div>
             </div>
 
-            {/* Pinned Footer Actions - hide completely when on Control Panel tab */}
-            {activeTab !== 'execute' && (
+            {/* Pinned Footer Actions - hide on tabs that have their own controls */}
+            {!['pipeline', 'curation-notes', 'model-settings'].includes(activeTab) && (
             <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-6 py-4">
                 <div className="max-w-7xl mx-auto flex justify-between">
                     {/* Only show delete button if user can modify this stream */}
@@ -1094,9 +1070,9 @@ export default function EditStreamPage() {
                         >
                             {canModify ? 'Cancel' : 'Back to Streams'}
                         </button>
-                        {/* Hide main save button on enrichment/AI settings tabs and categorization prompt subtab - they have their own controls */}
+                        {/* Hide main save button on prompts/stance analysis tabs and categorization prompt subtab - they have their own controls */}
                         {/* Also hide save button if user can't modify this stream */}
-                        {canModify && activeTab !== 'enrichment' && activeTab !== 'article-analysis' && !(activeTab === 'presentation' && presentationSubTab === 'categorization-prompt') && (
+                        {canModify && activeTab !== 'enrichment' && activeTab !== 'model-settings' && !(activeTab === 'presentation' && presentationSubTab === 'categorization-prompt') && (
                             <button
                                 type="button"
                                 onClick={(e) => {

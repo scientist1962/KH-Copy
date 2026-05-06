@@ -31,6 +31,25 @@ class ApprovalStatus(str, Enum):
 # ============================================================================
 
 
+class ArticleRef(BaseModel):
+    """Identifies an article in a highlight — enough to find the source"""
+    first_author: str
+    title: str
+    journal: str
+    pub_date: str  # YYYY, YYYY-MM, or YYYY-MM-DD depending on precision
+
+
+class ReportHighlight(BaseModel):
+    """A single highlight in the report's highlights list"""
+    article_id: int
+    pmid: Optional[str] = None
+    headline: str = Field(description="5-9 word plain-English headline")
+    takeaway: str = Field(description="10-20 word takeaway with concrete number if available")
+    article_ref: ArticleRef
+    salience_score: float
+    category_id: Optional[str] = None
+
+
 class ReportArticle(BaseModel):
     """Article within a report with association metadata"""
     article_id: int

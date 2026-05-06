@@ -399,6 +399,82 @@ class RegenerateArticleSummaryResponse(BaseModel):
     ai_summary: str
 
 
+class RegenerateHighlightsResponse(BaseModel):
+    """Response for regenerating highlights (full chain: opinionated summaries → salience → selection → blurbs)"""
+    highlights: List[Dict[str, Any]]
+    opinionated_count: int
+    salience_count: int
+
+
+class RegenerateOpinionatedSummaryResponse(BaseModel):
+    """Response for regenerating a single article's opinionated summary"""
+    article_id: int
+    opinionated_summary: str
+
+
+class RegenerateSalienceResponse(BaseModel):
+    """Response for regenerating a single article's salience score"""
+    article_id: int
+    salience_score: float
+    salience_reason: str
+
+
+# ==================== Enrichment Current/Preview/BatchUpdate (generic for ai_enrichments) ====================
+
+class EnrichmentArticleItem(BaseModel):
+    """Current enrichment value for an article."""
+    article_id: int
+    title: str
+    pmid: Optional[str] = None
+    journal: Optional[str] = None
+    pub_year: Optional[int] = None
+    current_value: Optional[Any] = None  # Current value from ai_enrichments[key]
+
+class CurrentEnrichmentsResponse(BaseModel):
+    """Response for fetching current enrichment values."""
+    report_id: int
+    report_name: str
+    enrichment_type: str
+    total_articles: int
+    articles: List[EnrichmentArticleItem]
+
+class EnrichmentPreviewItem(BaseModel):
+    """Preview of new enrichment value for an article."""
+    article_id: int
+    title: str
+    pmid: Optional[str] = None
+    current_value: Optional[Any] = None
+    new_value: Optional[Any] = None
+    error: Optional[str] = None
+
+class PreviewEnrichmentsRequest(BaseModel):
+    """Request to preview enrichment regeneration."""
+    prompt: PromptTemplate
+    llm_config: Optional[RegenerateSummariesLLMConfig] = None
+
+class PreviewEnrichmentsResponse(BaseModel):
+    """Response from previewing enrichment regeneration."""
+    report_id: int
+    enrichment_type: str
+    total_articles: int
+    previews: List[EnrichmentPreviewItem]
+
+class EnrichmentUpdateItem(BaseModel):
+    """A single enrichment update to apply."""
+    article_id: int
+    value: Any  # The new value to store
+
+class BatchUpdateEnrichmentsRequest(BaseModel):
+    """Request to batch update enrichment values."""
+    updates: List[EnrichmentUpdateItem]
+
+class BatchUpdateEnrichmentsResponse(BaseModel):
+    """Response from batch updating enrichment values."""
+    report_id: int
+    enrichment_type: str
+    updated_count: int
+
+
 # ==================== Curation View Endpoints ====================
 
 @router.get("/{report_id}/curation", response_model=CurationViewResponse)
@@ -461,7 +537,7 @@ async def get_curation_view(
                 original_ranking=item.association.original_ranking,
                 presentation_categories=item.association.presentation_categories or [],
                 original_presentation_categories=item.association.original_presentation_categories or [],
-                ai_summary=item.association.ai_summary,
+                ai_summary=item.association.get_enrichment("article_summary"),
                 original_ai_summary=item.association.original_ai_summary,
                 relevance_score=item.association.relevance_score,
                 curation_notes=item.curation_notes,
@@ -1085,7 +1161,7 @@ async def regenerate_executive_summary(
         category_summaries = enrichments.get('category_summaries', {})
 
         # Generate new executive summary
-        new_summary = await summary_service.generate_executive_summary(
+        new_summary = await summary_service.generate("executive_summary",
             wip_articles=wip_articles,
             stream_purpose=stream.purpose if stream else "",
             category_summaries=category_summaries,
@@ -1162,8 +1238,9 @@ async def regenerate_category_summary(
         article_summaries = []
         for assoc in visible_associations:
             if assoc.presentation_categories and category_id in assoc.presentation_categories:
-                if assoc.ai_summary:
-                    article_summaries.append(assoc.ai_summary)
+                summary = assoc.get_enrichment("article_summary")
+                if summary:
+                    article_summaries.append(summary)
 
         # Build category description
         category_description = category_config.get('description', '')
@@ -1171,7 +1248,7 @@ async def regenerate_category_summary(
             category_description += " Includes: " + ", ".join(category_config['specific_inclusions'])
 
         # Generate new category summary
-        new_summary = await summary_service.generate_category_summary(
+        new_summary = await summary_service.generate("category_summary",
             category_name=category_config.get('name', category_id),
             category_description=category_description,
             wip_articles=category_articles,
@@ -1247,7 +1324,7 @@ async def regenerate_article_summary(
         }
 
         # Generate new article summary
-        result = await summary_service.generate_article_summary(
+        result = await summary_service.generate("article_summary",
             items=item,
             enrichment_config=enrichment_config
         )
@@ -1262,7 +1339,7 @@ async def regenerate_article_summary(
         new_summary = result.data
 
         # Save to association
-        association.ai_summary = new_summary
+        association.set_enrichment("article_summary", new_summary)
         await db.commit()
 
         logger.info(f"regenerate_article_summary complete - user_id={current_user.user_id}, report_id={report_id}, article_id={article_id}")
@@ -1281,6 +1358,232 @@ async def regenerate_article_summary(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to regenerate article summary: {str(e)}"
         )
+
+
+@router.post("/{report_id}/regenerate/highlights", response_model=RegenerateHighlightsResponse)
+async def regenerate_highlights(
+    report_id: int,
+    db: AsyncSession = Depends(get_async_db),
+    service: ReportService = Depends(get_report_service),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Regenerate the full highlights chain for a report:
+    1. Opinionated summaries for all articles (from stance + relevance reason)
+    2. Salience scores for all articles (from relevance reason + stance)
+    3. Top-5 selection (algorithmic)
+    4. Highlight blurbs for selected articles
+
+    Uses the stream's enrichment config (custom prompts) if available.
+    """
+    logger.info(f"regenerate_highlights - user_id={current_user.user_id}, report_id={report_id}")
+
+    try:
+        summary_service = ReportSummaryService()
+
+        curation_data = await service.get_curation_view(report_id, current_user.user_id)
+        report = curation_data.report
+        stream = curation_data.stream
+
+        # Parse enrichment_config from dict to Pydantic model
+        raw_config = stream.enrichment_config if stream else None
+        enrichment_config = None
+        if raw_config and isinstance(raw_config, dict):
+            from schemas.research_stream import EnrichmentConfig
+            enrichment_config = EnrichmentConfig(**raw_config)
+        elif raw_config and hasattr(raw_config, 'prompts'):
+            enrichment_config = raw_config
+
+        associations = await service.association_service.get_visible_for_report(report_id)
+
+        # Step 1: Opinionated summaries
+        op_items = summary_service.build_opinionated_summary_items(associations)
+        opinionated_count = 0
+        if op_items:
+            op_results = await summary_service.generate("opinionated_summary",
+                items=op_items, enrichment_config=enrichment_config
+            )
+            id_to_assoc = {a.article.article_id: a for a in associations if a.article}
+            op_updates = []
+            for i, result in enumerate(op_results):
+                if result.ok and result.data:
+                    article_id = op_items[i].get("id")
+                    assoc = id_to_assoc.get(article_id)
+                    if assoc:
+                        op_updates.append((assoc, "opinionated_summary", result.data))
+            if op_updates:
+                opinionated_count = await service.association_service.bulk_update_ai_enrichments_from_pipeline(op_updates)
+
+        # Step 2: Salience scores
+        sal_items = summary_service.build_salience_items(associations)
+        salience_count = 0
+        if sal_items:
+            sal_results = await summary_service.generate("salience_score",
+                items=sal_items, enrichment_config=enrichment_config
+            )
+            # Re-fetch associations after step 1 commit
+            associations = await service.association_service.get_visible_for_report(report_id)
+            id_to_assoc = {a.article.article_id: a for a in associations if a.article}
+            sal_updates = []
+            for i, result in enumerate(sal_results):
+                if result.ok and isinstance(result.data, dict):
+                    article_id = sal_items[i].get("id")
+                    assoc = id_to_assoc.get(article_id)
+                    if assoc:
+                        sal_updates.append((assoc, "salience_score", result.data.get("score", 0)))
+                        sal_updates.append((assoc, "salience_reason", result.data.get("reason", "")))
+            if sal_updates:
+                salience_count = await service.association_service.bulk_update_ai_enrichments_from_pipeline(sal_updates)
+
+        # Step 3: Selection + blurbs (reuse pipeline logic)
+        from services.pipeline_service import PipelineService
+        pipeline_svc = PipelineService(db)
+
+        # Re-fetch after salience updates
+        associations = await service.association_service.get_visible_for_report(report_id)
+        selected = pipeline_svc._select_highlight_articles(associations)
+
+        highlights = []
+        if selected:
+            blurb_items = summary_service.build_highlight_blurb_items(selected)
+            blurb_results = []
+            if blurb_items:
+                blurb_results = await summary_service.generate("highlight_blurb",
+                    items=blurb_items, enrichment_config=enrichment_config
+                )
+
+            from utils.date_utils import format_pub_date
+            for i, assoc in enumerate(selected):
+                article = assoc.article
+                blurb = blurb_results[i].data if i < len(blurb_results) and blurb_results[i].ok and isinstance(blurb_results[i].data, dict) else None
+
+                authors = article.authors or []
+                first_author = ""
+                if isinstance(authors, list) and authors:
+                    first = authors[0]
+                    first_author = first.split(",")[0].split()[0] if isinstance(first, str) else ""
+
+                highlights.append({
+                    "article_id": article.article_id,
+                    "pmid": article.pmid,
+                    "headline": blurb["headline"] if blurb else article.title[:60],
+                    "takeaway": blurb["takeaway"] if blurb else "",
+                    "article_ref": {
+                        "first_author": first_author,
+                        "title": article.title,
+                        "journal": article.journal or "",
+                        "pub_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "",
+                    },
+                    "salience_score": (assoc.ai_enrichments or {}).get("salience_score", 0),
+                    "category_id": (assoc.presentation_categories or [None])[0],
+                })
+
+        # Save highlights to report
+        service.update_enrichment(report, "highlights", highlights)
+        await db.commit()
+
+        logger.info(f"regenerate_highlights complete - {len(highlights)} highlights, {opinionated_count} opinionated, {salience_count} salience")
+        return RegenerateHighlightsResponse(
+            highlights=highlights,
+            opinionated_count=opinionated_count,
+            salience_count=salience_count,
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"regenerate_highlights failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to regenerate highlights: {str(e)}"
+        )
+
+
+@router.post("/{report_id}/articles/{article_id}/regenerate-opinionated-summary", response_model=RegenerateOpinionatedSummaryResponse)
+async def regenerate_opinionated_summary(
+    report_id: int,
+    article_id: int,
+    db: AsyncSession = Depends(get_async_db),
+    service: ReportService = Depends(get_report_service),
+    current_user: User = Depends(get_current_user)
+):
+    """Regenerate the opinionated summary for a single article."""
+    try:
+        summary_service = ReportSummaryService()
+        curation_data = await service.get_curation_view(report_id, current_user.user_id)
+        stream = curation_data.stream
+        enrichment_config = stream.enrichment_config if stream else None
+
+        association = await service.association_service.get(report_id, article_id)
+        items = summary_service.build_opinionated_summary_items([association])
+        if not items:
+            raise HTTPException(status_code=400, detail="Article missing stance or relevance data")
+
+        result = await summary_service.generate("opinionated_summary",
+            items=items[0], enrichment_config=enrichment_config
+        )
+        if not result.ok:
+            raise HTTPException(status_code=500, detail=f"Generation failed: {result.error}")
+
+        if association.ai_enrichments is None:
+            association.ai_enrichments = {}
+        association.ai_enrichments = {**association.ai_enrichments, "opinionated_summary": result.data}
+        await db.commit()
+
+        return RegenerateOpinionatedSummaryResponse(article_id=article_id, opinionated_summary=result.data)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"regenerate_opinionated_summary failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/{report_id}/articles/{article_id}/regenerate-salience", response_model=RegenerateSalienceResponse)
+async def regenerate_salience(
+    report_id: int,
+    article_id: int,
+    db: AsyncSession = Depends(get_async_db),
+    service: ReportService = Depends(get_report_service),
+    current_user: User = Depends(get_current_user)
+):
+    """Regenerate the salience score for a single article."""
+    try:
+        summary_service = ReportSummaryService()
+        curation_data = await service.get_curation_view(report_id, current_user.user_id)
+        stream = curation_data.stream
+        enrichment_config = stream.enrichment_config if stream else None
+
+        association = await service.association_service.get(report_id, article_id)
+        items = summary_service.build_salience_items([association])
+        if not items:
+            raise HTTPException(status_code=400, detail="Article missing relevance data")
+
+        result = await summary_service.generate("salience_score",
+            items=items[0], enrichment_config=enrichment_config
+        )
+        if not result.ok or not isinstance(result.data, dict):
+            raise HTTPException(status_code=500, detail=f"Generation failed: {result.error}")
+
+        score = result.data.get("score", 0)
+        reason = result.data.get("reason", "")
+
+        if association.ai_enrichments is None:
+            association.ai_enrichments = {}
+        association.ai_enrichments = {
+            **association.ai_enrichments,
+            "salience_score": score,
+            "salience_reason": reason,
+        }
+        await db.commit()
+
+        return RegenerateSalienceResponse(article_id=article_id, salience_score=score, salience_reason=reason)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"regenerate_salience failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/{report_id}/regenerate-summaries", response_model=RegenerateSummariesResponse)
@@ -1339,6 +1642,250 @@ async def regenerate_summaries_with_prompt(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to regenerate summaries: {str(e)}"
         )
+
+
+# ==================== Enrichment Current/Preview/BatchUpdate ====================
+# Generic endpoints for article-level ai_enrichments (opinionated_summary, salience_score, highlight_blurb)
+
+ENRICHMENT_TYPE_CONFIG = {
+    "article_summary": {
+        "builder": "build_article_summary_items",
+        "key": "article_summary",
+        "label": "article summaries",
+        "builder_needs_stream": True,
+    },
+    "stance_analysis": {
+        "builder": "build_stance_items",
+        "key": "stance_analysis",
+        "label": "stance analyses",
+        "builder_needs_stream": True,
+    },
+    "opinionated_summary": {
+        "builder": "build_opinionated_summary_items",
+        "key": "opinionated_summary",
+        "label": "opinionated summaries",
+    },
+    "salience_score": {
+        "builder": "build_salience_items",
+        "key": "salience_score",
+        "label": "salience scores",
+    },
+    "highlight_blurb": {
+        "builder": "build_highlight_blurb_items",
+        "key": "highlight_blurb",
+        "label": "highlight blurbs",
+    },
+}
+
+
+@router.get("/{report_id}/enrichments/{enrichment_type}/current", response_model=CurrentEnrichmentsResponse)
+async def get_current_enrichments(
+    report_id: int,
+    enrichment_type: str,
+    service: ReportService = Depends(get_report_service),
+    current_user: User = Depends(get_current_user)
+):
+    """Get current enrichment values for all articles in a report."""
+    if enrichment_type not in ENRICHMENT_TYPE_CONFIG:
+        raise HTTPException(status_code=400, detail=f"Unknown enrichment type: {enrichment_type}")
+
+    config = ENRICHMENT_TYPE_CONFIG[enrichment_type]
+
+    try:
+        curation_data = await service.get_curation_view(report_id, current_user.user_id)
+        report = curation_data.report
+        associations = await service.association_service.get_visible_for_report(report_id)
+
+        articles = []
+        for assoc in associations:
+            if not assoc.article:
+                continue
+            # For salience_score, return both score and reason as a dict
+            if enrichment_type == "salience_score":
+                score = assoc.get_enrichment("salience_score")
+                current = {
+                    "score": score,
+                    "reason": assoc.get_enrichment("salience_reason") or "",
+                } if score is not None else None
+            else:
+                current = assoc.get_enrichment(config["key"])
+
+            articles.append(EnrichmentArticleItem(
+                article_id=assoc.article.article_id,
+                title=assoc.article.title or "Untitled",
+                pmid=assoc.article.pmid,
+                journal=assoc.article.journal,
+                pub_year=assoc.article.pub_year,
+                current_value=current,
+            ))
+
+        return CurrentEnrichmentsResponse(
+            report_id=report_id,
+            report_name=report.report_name,
+            enrichment_type=enrichment_type,
+            total_articles=len(articles),
+            articles=articles,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"get_current_enrichments failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/{report_id}/enrichments/{enrichment_type}/preview", response_model=PreviewEnrichmentsResponse)
+async def preview_enrichments(
+    report_id: int,
+    enrichment_type: str,
+    request: PreviewEnrichmentsRequest,
+    service: ReportService = Depends(get_report_service),
+    current_user: User = Depends(get_current_user)
+):
+    """Preview enrichment regeneration — generates new values without saving."""
+    if enrichment_type not in ENRICHMENT_TYPE_CONFIG:
+        raise HTTPException(status_code=400, detail=f"Unknown enrichment type: {enrichment_type}")
+
+    config = ENRICHMENT_TYPE_CONFIG[enrichment_type]
+
+    try:
+        summary_service = ReportSummaryService()
+        curation_data = await service.get_curation_view(report_id, current_user.user_id)
+        stream = curation_data.stream
+
+        # Parse enrichment config
+        raw_config = stream.enrichment_config if stream else None
+        enrichment_config = None
+        if raw_config and isinstance(raw_config, dict):
+            from schemas.research_stream import EnrichmentConfig
+            enrichment_config = EnrichmentConfig(**raw_config)
+
+        # Override with the custom prompt from request
+        from schemas.research_stream import EnrichmentConfig as EC
+        custom_config = EC(prompts={enrichment_type: request.prompt})
+
+        associations = await service.association_service.get_visible_for_report(report_id)
+
+        # Build items using the appropriate builder
+        builder = getattr(summary_service, config["builder"])
+        if config.get("builder_needs_stream"):
+            items = builder(associations, stream)
+        else:
+            items = builder(associations)
+
+        # Generate using unified generate method
+        llm_config = None
+        if request.llm_config:
+            from schemas.llm import ModelConfig
+            llm_config = ModelConfig(
+                model_id=request.llm_config.model_id,
+                temperature=request.llm_config.temperature,
+                max_tokens=request.llm_config.max_tokens,
+                reasoning_effort=request.llm_config.reasoning_effort,
+            )
+
+        results = await summary_service.generate(
+            prompt_type=enrichment_type,
+            items=items,
+            enrichment_config=custom_config,
+            model_config=llm_config,
+        )
+
+        # Build preview items
+        id_to_assoc = {a.article.article_id: a for a in associations if a.article}
+        previews = []
+        for i, item in enumerate(items):
+            article_id = item.get("id")
+            assoc = id_to_assoc.get(article_id)
+            if not assoc or not assoc.article:
+                continue
+
+            result = results[i] if i < len(results) else None
+
+            # Get current value
+            if enrichment_type == "salience_score":
+                score = assoc.get_enrichment("salience_score")
+                current = {
+                    "score": score,
+                    "reason": assoc.get_enrichment("salience_reason") or "",
+                } if score is not None else None
+            else:
+                current = assoc.get_enrichment(config["key"])
+
+            # Get new value from result
+            new_value = None
+            error = None
+            if result and result.ok and result.data is not None:
+                new_value = result.data
+            elif result:
+                error = result.error
+
+            previews.append(EnrichmentPreviewItem(
+                article_id=article_id,
+                title=assoc.article.title or "Untitled",
+                pmid=assoc.article.pmid,
+                current_value=current,
+                new_value=new_value,
+                error=error,
+            ))
+
+        return PreviewEnrichmentsResponse(
+            report_id=report_id,
+            enrichment_type=enrichment_type,
+            total_articles=len(previews),
+            previews=previews,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"preview_enrichments failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/{report_id}/enrichments/{enrichment_type}/batch-update", response_model=BatchUpdateEnrichmentsResponse)
+async def batch_update_enrichments(
+    report_id: int,
+    enrichment_type: str,
+    request: BatchUpdateEnrichmentsRequest,
+    db: AsyncSession = Depends(get_async_db),
+    service: ReportService = Depends(get_report_service),
+    current_user: User = Depends(get_current_user)
+):
+    """Batch update enrichment values for selected articles."""
+    if enrichment_type not in ENRICHMENT_TYPE_CONFIG:
+        raise HTTPException(status_code=400, detail=f"Unknown enrichment type: {enrichment_type}")
+
+    config = ENRICHMENT_TYPE_CONFIG[enrichment_type]
+
+    try:
+        # Verify access
+        await service.get_curation_view(report_id, current_user.user_id)
+
+        updated = 0
+        for update in request.updates:
+            try:
+                assoc = await service.association_service.get(report_id, update.article_id)
+
+                if enrichment_type == "salience_score" and isinstance(update.value, dict):
+                    assoc.set_enrichment("salience_score", update.value.get("score", 0))
+                    assoc.set_enrichment("salience_reason", update.value.get("reason", ""))
+                else:
+                    assoc.set_enrichment(config["key"], update.value)
+                updated += 1
+            except Exception as e:
+                logger.warning(f"Failed to update article {update.article_id}: {e}")
+
+        await db.commit()
+
+        return BatchUpdateEnrichmentsResponse(
+            report_id=report_id,
+            enrichment_type=enrichment_type,
+            updated_count=updated,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"batch_update_enrichments failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # ==================== Article Summary Preview & Batch Update ====================

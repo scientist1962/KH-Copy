@@ -115,7 +115,131 @@ Journal: {journal} ({publication_date})
 {abstract}
 
 Generate a concise summary that captures the key contributions and findings of this article."""
-    }
+    },
+    "stance_analysis": {
+        "system_prompt": """You are an expert litigation analyst evaluating scientific articles for their implications in legal contexts, specifically product liability and toxic tort litigation.
+
+Your task is to analyze whether the article's findings and conclusions would tend to support a defense position or a plaintiff position in litigation.
+
+Stance classifications:
+- **pro-defense**: Findings suggest the product/substance is safe, risks are minimal, causation is not established, or methodology of plaintiff-favorable studies is flawed
+- **pro-plaintiff**: Findings suggest the product/substance causes harm, establishes causation, identifies risks, or supports injury claims
+- **neutral**: Article is purely descriptive, methodological, or does not take a position relevant to litigation
+- **mixed**: Article contains findings that could support both sides, or presents conflicting evidence
+- **unclear**: Insufficient information to determine litigation relevance
+
+When analyzing:
+- Focus on conclusions about causation, safety, and risk
+- Consider how findings would be used by expert witnesses
+- Note the strength and quality of evidence presented
+- Identify limitations that could be exploited by either side
+
+Provide a thorough but concise analysis focused on litigation implications.""",
+        "user_prompt_template": """Analyze this article's stance in the context of litigation support:
+
+# Research Stream Context
+Stream: {stream_name}
+Purpose: {stream_purpose}
+
+# Article Information
+Title: {title}
+Authors: {authors}
+Journal: {journal} ({publication_date})
+
+# Abstract
+{abstract}
+
+# AI-Generated Summary
+{article_summary}
+
+Determine whether this article's findings would primarily support a defense position or a plaintiff position in litigation."""
+    },
+    "opinionated_summary": {
+        "system_prompt": """You are a litigation research analyst writing article summaries for legal professionals.
+
+Rewrite the article summary through the lens of its litigation implications. Emphasize the findings that matter most for the legal context — what would an expert witness highlight, what supports or undermines causation arguments, what changes case strategy.
+
+The summary should:
+- Be 2-4 sentences (50-100 words)
+- Lead with the most litigation-relevant finding
+- Be direct about what this means for legal strategy
+- Reference specific data points or conclusions that matter
+
+Write in a professional, analytical tone for attorneys and expert witnesses.""",
+        "user_prompt_template": """Write a litigation-oriented summary of this article:
+
+# Article
+Title: {title}
+Abstract: {abstract}
+
+# Neutral Summary
+{article_summary}
+
+# Stance Assessment
+{stance_analysis}
+
+# Why It's Relevant
+{relevance_reason}
+
+Write the opinionated summary emphasizing what matters for litigation."""
+    },
+    "salience_score": {
+        "system_prompt": """You are evaluating whether a research article stands out enough to be highlighted in a weekly report summary.
+
+High-salience articles have:
+- Concrete, quantified findings (percentages, cohort sizes, death counts, projections)
+- Novel methods with practical application
+- First-of-kind genetic/molecular discoveries
+- Striking case reports (unusual demographics, rare presentations)
+- Population-level burden or risk quantification
+
+Low-salience articles are:
+- Broad narrative reviews with no new data
+- Incremental methodology improvements
+- Corrections, errata, editor replies
+- Quality-of-life studies without a causation angle
+- Niche findings that don't generalize""",
+        "user_prompt_template": """Score how much this article stands out:
+
+# Article
+Title: {title}
+
+# Neutral Summary
+{article_summary}
+
+# Relevance
+Score: {relevance_score}, Reason: {relevance_reason}
+
+# Litigation Clarity
+Stance: {stance}, Confidence: {stance_confidence}
+
+Does this article have a concrete finding that a busy reader would want to know about? Score 0.0 to 1.0."""
+    },
+    "highlight_blurb": {
+        "system_prompt": """You are writing article highlights for a weekly research report read by busy professionals.
+
+Each highlight has two parts:
+1. **Headline**: 5-9 words, plain English, 8th-grade reading level. Lead with the FINDING, not the method.
+2. **Takeaway**: 10-20 words explaining why it matters. Include one concrete number from the article if available.
+
+Rules:
+- Replace ALL jargon with plain language: BAP1/BRCA1/BRCA2/PALB2 → "gene defect" or "inherited gene", HRD → "DNA repair problems", chrysotile → "asbestos", germline → "inherited", somatic → "tumor-specific", Mendelian randomization → "genetic study", in vitro → "lab experiments", salpingectomy/oophorectomy → "preventive surgery", cytology/pathology → "lab testing"
+- Neutral, journalistic tone — never mention litigation, defense, or plaintiff
+- The opinionated summary tells you WHICH finding to emphasize — use its emphasis direction but not its tone or framing""",
+        "user_prompt_template": """Write a highlight for this article:
+
+# Article
+Title: {title}
+Abstract: {abstract}
+
+# What to Emphasize
+{opinionated_summary}
+
+# Why It Matters
+{relevance_reason}
+
+Generate exactly one headline and one takeaway."""
+    },
 }
 
 # =============================================================================
@@ -155,6 +279,37 @@ PROMPT_SLUGS = {
         ("{articles.summaries}", "articles_summaries", "AI-generated summaries for articles"),
         ("{categories.count}", "categories_count", "Number of categories in the report"),
         ("{categories.summaries}", "categories_summaries", "Formatted category summaries"),
+    ],
+    "stance_analysis": [
+        ("{stream.name}", "stream_name", "Name of the research stream"),
+        ("{stream.purpose}", "stream_purpose", "Purpose/description of the stream"),
+        ("{article.title}", "title", "Title of the article"),
+        ("{article.authors}", "authors", "Authors of the article"),
+        ("{article.journal}", "journal", "Journal where published"),
+        ("{article.publication_date}", "publication_date", "Publication date"),
+        ("{article.abstract}", "abstract", "Article abstract"),
+        ("{article.summary}", "article_summary", "AI-generated summary of the article"),
+    ],
+    "opinionated_summary": [
+        ("{article.title}", "title", "Title of the article"),
+        ("{article.abstract}", "abstract", "Article abstract"),
+        ("{article.summary}", "article_summary", "Neutral AI summary of the article"),
+        ("{stance.analysis}", "stance_analysis", "Full stance analysis text"),
+        ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
+    ],
+    "salience_score": [
+        ("{article.title}", "title", "Title of the article"),
+        ("{article.summary}", "article_summary", "Neutral AI summary of the article"),
+        ("{relevance.score}", "relevance_score", "Relevance score (0.0-1.0)"),
+        ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
+        ("{stance.stance}", "stance", "Stance direction: pro-defense, pro-plaintiff, neutral, mixed"),
+        ("{stance.confidence}", "stance_confidence", "Confidence in the stance assessment (0-1)"),
+    ],
+    "highlight_blurb": [
+        ("{article.title}", "title", "Title of the article"),
+        ("{article.abstract}", "abstract", "Article abstract"),
+        ("{opinionated_summary}", "opinionated_summary", "Litigation-oriented summary of the article"),
+        ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
     ],
 }
 
@@ -214,7 +369,8 @@ class ReportSummaryService:
         Get system and user prompts, using custom prompts from enrichment_config if available.
 
         Args:
-            prompt_type: One of "article_summary", "category_summary", "executive_summary"
+            prompt_type: One of "article_summary", "category_summary", "executive_summary",
+                "opinionated_summary", "salience_score", "highlight_blurb"
             enrichment_config: Optional EnrichmentConfig with custom prompts
 
         Returns:
@@ -241,190 +397,139 @@ class ReportSummaryService:
         return system_message, user_message
 
     # =========================================================================
-    # Article Summary
+    # Response Schemas — structured output formats for non-text prompt types
     # =========================================================================
 
-    async def generate_article_summary(
+    RESPONSE_SCHEMAS: Dict[str, Optional[Dict[str, Any]]] = {
+        "article_summary": None,  # text
+        "stance_analysis": {
+            "type": "object",
+            "properties": {
+                "stance": {
+                    "type": "string",
+                    "enum": ["pro-defense", "pro-plaintiff", "neutral", "mixed", "unclear"],
+                    "description": "The article's overall stance",
+                },
+                "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Confidence in the stance assessment (0-1)",
+                },
+                "analysis": {
+                    "type": "string",
+                    "description": "Detailed explanation of the stance assessment",
+                },
+                "key_factors": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Key factors that influenced the stance determination",
+                },
+                "relevant_quotes": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Relevant quotes from the abstract supporting the analysis",
+                },
+            },
+            "required": ["stance", "confidence", "analysis", "key_factors", "relevant_quotes"],
+        },
+        "category_summary": None,  # text
+        "executive_summary": None,  # text
+        "opinionated_summary": None,  # text
+        "salience_score": {
+            "type": "object",
+            "properties": {
+                "score": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "How much this article stands out (0.0-1.0)",
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "1-2 sentences on what makes it stand out (or not)",
+                },
+            },
+            "required": ["score", "reason"],
+        },
+        "highlight_blurb": {
+            "type": "object",
+            "properties": {
+                "headline": {
+                    "type": "string",
+                    "description": "5-9 word plain-English headline, finding-first",
+                },
+                "takeaway": {
+                    "type": "string",
+                    "description": "10-20 word takeaway with concrete number if available",
+                },
+            },
+            "required": ["headline", "takeaway"],
+        },
+    }
+
+    # Legacy aliases for code that references these directly
+    STANCE_SCHEMA = RESPONSE_SCHEMAS["stance_analysis"]
+    SALIENCE_SCHEMA = RESPONSE_SCHEMAS["salience_score"]
+    HIGHLIGHT_BLURB_SCHEMA = RESPONSE_SCHEMAS["highlight_blurb"]
+
+    # =========================================================================
+    # Unified Generate Method
+    # =========================================================================
+
+    async def generate(
         self,
+        prompt_type: str,
         items: Union[Dict[str, Any], List[Dict[str, Any]]],
         enrichment_config: Optional["EnrichmentConfig"] = None,
         model_config: Optional[ModelConfig] = None,
         options: Optional[LLMOptions] = None,
     ) -> Union[LLMResult, List[LLMResult]]:
         """
-        Generate AI summary for article(s).
+        Generate content for any prompt type.
+
+        This is the single entry point for all prompt generation. The prompt_type
+        determines which default prompt and response schema to use.
 
         Args:
-            items: Single item dict or list of item dicts. Each dict should contain:
-                - title: Article title
-                - authors: Formatted authors string
-                - journal: Journal name
-                - publication_date: Publication date
-                - abstract: Article abstract
-                - filter_reason: (optional) AI reasoning from semantic filter
-                - stream_name: (optional) Research stream name
-                - stream_purpose: (optional) Research stream purpose
-            enrichment_config: Optional EnrichmentConfig with custom prompts
-            model_config: Model configuration (model, temperature)
+            prompt_type: One of the keys in DEFAULT_PROMPTS
+            items: Single item dict or list of item dicts with template values
+            enrichment_config: Optional custom prompts
+            model_config: Model configuration
             options: Call options (max_concurrent, on_progress)
 
         Returns:
-            Single item: LLMResult with .data containing summary text
-            List of items: List[LLMResult] in same order as input
+            LLMResult (single) or List[LLMResult] (batch)
         """
-        # Determine if single or batch
+        if prompt_type not in DEFAULT_PROMPTS:
+            raise ValueError(f"Unknown prompt type: {prompt_type}. Valid types: {list(DEFAULT_PROMPTS.keys())}")
+
         is_single = isinstance(items, dict)
         items_list = [items] if is_single else items
 
         if not items_list:
             return LLMResult(input={}, data=None, error="No items provided") if is_single else []
 
-        # Get prompts (custom or default)
-        system_message, user_message = self._get_prompts("article_summary", enrichment_config)
+        system_message, user_message = self._get_prompts(prompt_type, enrichment_config)
 
-        # Apply default model config if not provided
         if model_config is None:
             model_config = self._get_default_model_config()
-
-        # Apply default options if not provided
         if options is None:
             options = LLMOptions(max_concurrent=5)
 
-        logger.info(f"generate_article_summary - items={len(items_list)}, model={model_config.model_id}")
+        response_schema = self.RESPONSE_SCHEMAS.get(prompt_type)
 
-        # Call LLM (text mode - no response_schema)
-        results = await call_llm(
+        logger.info(f"generate({prompt_type}) - items={len(items_list)}, model={model_config.model_id}")
+
+        return await call_llm(
             system_message=system_message,
             user_message=user_message,
             values=items_list[0] if is_single else items_list,
             model_config=model_config,
-            response_schema=None,
+            response_schema=response_schema,
             options=options,
         )
 
-        return results
-
-    # =========================================================================
-    # Category Summary
-    # =========================================================================
-
-    async def generate_category_summary(
-        self,
-        items: Union[Dict[str, Any], List[Dict[str, Any]]],
-        enrichment_config: Optional["EnrichmentConfig"] = None,
-        model_config: Optional[ModelConfig] = None,
-        options: Optional[LLMOptions] = None,
-    ) -> Union[LLMResult, List[LLMResult]]:
-        """
-        Generate summary for category(ies).
-
-        Args:
-            items: Single item dict or list of item dicts. Each dict should contain:
-                - category_name: Name of the category
-                - category_description: Description of what this category covers
-                - category_topics: (optional) Comma-separated topics
-                - articles_count: Number of articles in category
-                - articles_formatted: Formatted article list for prompt
-                - articles_summaries: (optional) AI summaries for articles
-                - stream_name: (optional) Research stream name
-                - stream_purpose: (optional) Research stream purpose
-            enrichment_config: Optional EnrichmentConfig with custom prompts
-            model_config: Model configuration (model, temperature)
-            options: Call options (max_concurrent, on_progress)
-
-        Returns:
-            Single item: LLMResult with .data containing summary text
-            List of items: List[LLMResult] in same order as input
-        """
-        # Determine if single or batch
-        is_single = isinstance(items, dict)
-        items_list = [items] if is_single else items
-
-        if not items_list:
-            return LLMResult(input={}, data=None, error="No items provided") if is_single else []
-
-        # Get prompts (custom or default)
-        system_message, user_message = self._get_prompts("category_summary", enrichment_config)
-
-        # Apply default model config if not provided
-        if model_config is None:
-            model_config = self._get_default_model_config()
-
-        # Apply default options if not provided
-        if options is None:
-            options = LLMOptions(max_concurrent=5)
-
-        logger.info(f"generate_category_summary - items={len(items_list)}, model={model_config.model_id}")
-
-        # Call LLM (text mode - no response_schema)
-        results = await call_llm(
-            system_message=system_message,
-            user_message=user_message,
-            values=items_list[0] if is_single else items_list,
-            model_config=model_config,
-            response_schema=None,
-            options=options,
-        )
-
-        return results
-
-    # =========================================================================
-    # Executive Summary
-    # =========================================================================
-
-    async def generate_executive_summary(
-        self,
-        items: Union[Dict[str, Any], List[Dict[str, Any]]],
-        enrichment_config: Optional["EnrichmentConfig"] = None,
-        model_config: Optional[ModelConfig] = None,
-        options: Optional[LLMOptions] = None,
-    ) -> Union[LLMResult, List[LLMResult]]:
-        """
-        Generate executive summary for report(s).
-
-        Args:
-            items: Single item dict or list of item dicts. Each dict should contain:
-                - articles_count: Total number of articles
-                - articles_formatted: Formatted article list for prompt
-                - categories_count: Number of categories
-                - categories_summaries: Formatted category summaries
-                - stream_name: (optional) Research stream name
-                - stream_purpose: (optional) Research stream purpose
-            enrichment_config: Optional EnrichmentConfig with custom prompts
-            model_config: Model configuration (model, temperature)
-            options: Call options (max_concurrent, on_progress)
-
-        Returns:
-            Single item: LLMResult with .data containing summary text
-            List of items: List[LLMResult] in same order as input
-        """
-        # Determine if single or batch
-        is_single = isinstance(items, dict)
-        items_list = [items] if is_single else items
-
-        if not items_list:
-            return LLMResult(input={}, data=None, error="No items provided") if is_single else []
-
-        # Get prompts (custom or default)
-        system_message, user_message = self._get_prompts("executive_summary", enrichment_config)
-
-        # Apply default model config if not provided
-        if model_config is None:
-            model_config = self._get_default_model_config()
-
-        logger.info(f"generate_executive_summary - items={len(items_list)}, model={model_config.model_id}")
-
-        # Call LLM (text mode - no response_schema)
-        results = await call_llm(
-            system_message=system_message,
-            user_message=user_message,
-            values=items_list[0] if is_single else items_list,
-            model_config=model_config,
-            response_schema=None,
-            options=options,
-        )
-
-        return results
 
     # =========================================================================
     # Item Building Helpers - Build items dicts from associations
@@ -519,7 +624,7 @@ class ReportSummaryService:
                     })
 
             # Gather article summaries for this category
-            article_summaries = [assoc.ai_summary for assoc in category_assocs if assoc.ai_summary]
+            article_summaries = [assoc.get_enrichment("article_summary") for assoc in category_assocs if assoc.get_enrichment("article_summary")]
             summaries_text = "\n\n".join([f"- {s}" for s in article_summaries])
 
             # Build category description
@@ -574,7 +679,7 @@ class ReportSummaryService:
                 })
 
         # Gather AI-generated article summaries
-        article_summaries = [assoc.ai_summary for assoc in associations if assoc.ai_summary]
+        article_summaries = [assoc.get_enrichment("article_summary") for assoc in associations if assoc.get_enrichment("article_summary")]
         article_summaries_text = "\n\n".join([f"- {s}" for s in article_summaries[:30]])
 
         # Build category ID to name mapping and get ordered category IDs
@@ -611,6 +716,129 @@ class ReportSummaryService:
             "stream_name": stream.stream_name or "" if stream else "",
             "stream_purpose": stream.purpose or "" if stream else "",
         }
+
+    def build_stance_items(
+        self,
+        associations: List["ReportArticleAssociation"],
+        stream: "ResearchStream",
+    ) -> List[Dict[str, Any]]:
+        """
+        Build items for stance analysis generation.
+        Same inputs as article_summary plus the neutral AI summary.
+        """
+        items = []
+        for assoc in associations:
+            article = assoc.article
+            if not article or not article.abstract:
+                continue
+
+            items.append({
+                "id": article.article_id,
+                "title": article.title or "Untitled",
+                "authors": self.format_authors(article.authors),
+                "journal": article.journal or "Unknown",
+                "publication_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "Unknown",
+                "abstract": article.abstract or "",
+                "article_summary": assoc.get_enrichment("article_summary") or "",
+                "stream_name": stream.stream_name or "" if stream else "",
+                "stream_purpose": stream.purpose or "" if stream else "",
+            })
+        return items
+
+    def build_opinionated_summary_items(
+        self,
+        associations: List["ReportArticleAssociation"],
+    ) -> List[Dict[str, Any]]:
+        """
+        Build items for opinionated summary generation.
+
+        Requires stance analysis and relevance reason to already be populated
+        on the association (ai_enrichments.stance_analysis and relevance_rationale).
+        """
+        items = []
+        for assoc in associations:
+            article = assoc.article
+            if not article:
+                continue
+
+            stance = (assoc.ai_enrichments or {}).get("stance_analysis", {})
+            stance_text = stance.get("analysis", "") if isinstance(stance, dict) else ""
+            relevance = assoc.relevance_rationale or ""
+
+            if not stance_text and not relevance:
+                continue
+
+            items.append({
+                "id": article.article_id,
+                "title": article.title or "Untitled",
+                "abstract": article.abstract or "",
+                "article_summary": assoc.get_enrichment("article_summary") or "",
+                "stance_analysis": stance_text,
+                "relevance_reason": relevance,
+            })
+        return items
+
+    def build_salience_items(
+        self,
+        associations: List["ReportArticleAssociation"],
+    ) -> List[Dict[str, Any]]:
+        """
+        Build items for salience scoring.
+
+        Requires relevance reason and stance analysis to already be populated.
+        """
+        items = []
+        for assoc in associations:
+            article = assoc.article
+            if not article:
+                continue
+
+            stance = (assoc.ai_enrichments or {}).get("stance_analysis", {})
+            if isinstance(stance, dict):
+                stance_dir = stance.get("stance", "unclear")
+                stance_conf = str(stance.get("confidence", 0))
+            else:
+                stance_dir = "unclear"
+                stance_conf = "0"
+
+            items.append({
+                "id": article.article_id,
+                "title": article.title or "Untitled",
+                "article_summary": assoc.get_enrichment("article_summary") or "",
+                "relevance_score": str(assoc.relevance_score or 0),
+                "relevance_reason": assoc.relevance_rationale or "",
+                "stance": stance_dir,
+                "stance_confidence": stance_conf,
+            })
+        return items
+
+    def build_highlight_blurb_items(
+        self,
+        associations: List["ReportArticleAssociation"],
+    ) -> List[Dict[str, Any]]:
+        """
+        Build items for highlight blurb generation.
+
+        Requires opinionated summary and relevance reason to already be populated.
+        Only called for articles that passed top-5 selection.
+        """
+        items = []
+        for assoc in associations:
+            article = assoc.article
+            if not article:
+                continue
+
+            opinionated = (assoc.ai_enrichments or {}).get("opinionated_summary", "")
+            relevance = assoc.relevance_rationale or ""
+
+            items.append({
+                "id": article.article_id,
+                "title": article.title or "Untitled",
+                "abstract": article.abstract or "",
+                "opinionated_summary": opinionated,
+                "relevance_reason": relevance,
+            })
+        return items
 
     # =========================================================================
     # Formatting Helper Methods

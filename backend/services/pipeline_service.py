@@ -462,8 +462,14 @@ class PipelineService:
                 yield status  # Writes categories to associations (can use ai_summary)
             async for status in self._stage_generate_category_summaries(ctx):
                 yield status  # Category summaries
+            async for status in self._stage_generate_opinionated_summaries(ctx):
+                yield status  # Opinionated summaries (needs stance + relevance)
+            async for status in self._stage_salience_scoring(ctx):
+                yield status  # Salience scores (needs relevance reason + stance)
+            async for status in self._stage_generate_highlights(ctx):
+                yield status  # Top-5 selection + blurb generation
             async for status in self._stage_generate_executive_summary(ctx):
-                yield status  # Executive summary
+                yield status  # Executive summary (kept for backward compat)
 
             # Complete
             yield PipelineStatus(
@@ -804,7 +810,7 @@ class PipelineService:
             return 0
 
         # GENERATE: Call summary service
-        results = await self.summary_service.generate_article_summary(
+        results = await self.summary_service.generate("article_summary",
             items=items,
             enrichment_config=enrichment_config,
             model_config=stage_config,
@@ -917,7 +923,7 @@ class PipelineService:
 
         # BUILD ITEMS: Use shared helper
         items = [
-            build_stance_item(stream, assoc.article, assoc.ai_summary)
+            build_stance_item(stream, assoc.article, assoc.get_enrichment("article_summary"))
             for assoc in articles_to_analyze
         ]
 
@@ -986,7 +992,7 @@ class PipelineService:
             return
 
         # GENERATE: Call summary service
-        results = await self.summary_service.generate_category_summary(
+        results = await self.summary_service.generate("category_summary",
             items=items,
             enrichment_config=ctx.enrichment_config,
             model_config=stage_config,
@@ -1017,6 +1023,291 @@ class PipelineService:
             f"Generated {len(ctx.category_summaries)} category summaries",
             {"categories": len(ctx.category_summaries)},
         )
+
+    # =========================================================================
+    # HIGHLIGHTS STAGES
+    # =========================================================================
+
+    async def _stage_generate_opinionated_summaries(
+        self, ctx: PipelineContext
+    ) -> AsyncGenerator[PipelineStatus, None]:
+        """
+        Stage: Generate opinionated (litigation-oriented) summaries for articles.
+        Commits: opinionated_summary written to ReportArticleAssociation.ai_enrichments.
+
+        Inputs: stance_analysis + relevance_rationale (from earlier stages).
+        """
+        yield PipelineStatus("opinionated_summaries", "Generating opinionated summaries...")
+
+        stage_config = get_stage_config(ctx.llm_config, "opinionated_summary")
+
+        result = None
+        async for status, res in self._stream_with_progress(
+            task_coro=lambda on_progress, cfg=stage_config: self._generate_opinionated_summaries(
+                report_id=ctx.report.report_id,
+                enrichment_config=ctx.enrichment_config,
+                stage_config=cfg,
+                on_progress=on_progress,
+            ),
+            stage="opinionated_summaries",
+            progress_msg_template="Generating: {completed}/{total}",
+            heartbeat_msg="Generating opinionated summaries...",
+        ):
+            if res is not None:
+                result = res
+            else:
+                yield status
+
+        yield PipelineStatus(
+            "opinionated_summaries",
+            f"Generated {result} opinionated summaries",
+            {"generated": result},
+        )
+
+    async def _generate_opinionated_summaries(
+        self,
+        report_id: int,
+        enrichment_config: Optional[EnrichmentConfig],
+        stage_config: StageConfig,
+        on_progress: Optional[ProgressCallback] = None,
+    ) -> int:
+        """Generate opinionated summaries for articles in a report."""
+        associations = await self.association_service.get_visible_for_report(report_id)
+
+        items = self.summary_service.build_opinionated_summary_items(associations)
+        if not items:
+            return 0
+
+        results = await self.summary_service.generate("opinionated_summary",
+            items=items,
+            enrichment_config=enrichment_config,
+            model_config=stage_config,
+            options=self._get_llm_options(stage_config, on_progress),
+        )
+
+        # Map results back to associations by article ID
+        id_to_assoc = {a.article.article_id: a for a in associations if a.article}
+        updates = []
+        for i, result in enumerate(results):
+            if result.ok and result.data:
+                article_id = items[i].get("id")
+                assoc = id_to_assoc.get(article_id)
+                if assoc:
+                    updates.append((assoc, "opinionated_summary", result.data))
+
+        if updates:
+            return await self.association_service.bulk_update_ai_enrichments_from_pipeline(updates)
+        return 0
+
+    async def _stage_salience_scoring(
+        self, ctx: PipelineContext
+    ) -> AsyncGenerator[PipelineStatus, None]:
+        """
+        Stage: Score article salience for highlight selection.
+        Commits: salience_score + salience_reason written to ReportArticleAssociation.ai_enrichments.
+
+        Inputs: relevance_rationale + stance_analysis (from earlier stages).
+        """
+        yield PipelineStatus("salience_scoring", "Scoring article salience...")
+
+        stage_config = get_stage_config(ctx.llm_config, "salience_score")
+
+        result = None
+        async for status, res in self._stream_with_progress(
+            task_coro=lambda on_progress, cfg=stage_config: self._score_salience(
+                report_id=ctx.report.report_id,
+                enrichment_config=ctx.enrichment_config,
+                stage_config=cfg,
+                on_progress=on_progress,
+            ),
+            stage="salience_scoring",
+            progress_msg_template="Scoring: {completed}/{total}",
+            heartbeat_msg="Scoring salience...",
+        ):
+            if res is not None:
+                result = res
+            else:
+                yield status
+
+        yield PipelineStatus(
+            "salience_scoring",
+            f"Scored {result} articles for salience",
+            {"scored": result},
+        )
+
+    async def _score_salience(
+        self,
+        report_id: int,
+        enrichment_config: Optional[EnrichmentConfig],
+        stage_config: StageConfig,
+        on_progress: Optional[ProgressCallback] = None,
+    ) -> int:
+        """Score salience for articles in a report."""
+        associations = await self.association_service.get_visible_for_report(report_id)
+
+        items = self.summary_service.build_salience_items(associations)
+        if not items:
+            return 0
+
+        results = await self.summary_service.generate("salience_score",
+            items=items,
+            enrichment_config=enrichment_config,
+            model_config=stage_config,
+            options=self._get_llm_options(stage_config, on_progress),
+        )
+
+        id_to_assoc = {a.article.article_id: a for a in associations if a.article}
+        updates = []
+        for i, result in enumerate(results):
+            if result.ok and isinstance(result.data, dict):
+                article_id = items[i].get("id")
+                assoc = id_to_assoc.get(article_id)
+                if assoc:
+                    updates.append((assoc, "salience_score", result.data.get("score", 0)))
+                    updates.append((assoc, "salience_reason", result.data.get("reason", "")))
+
+        if updates:
+            return await self.association_service.bulk_update_ai_enrichments_from_pipeline(updates)
+        return 0
+
+    async def _stage_generate_highlights(
+        self, ctx: PipelineContext
+    ) -> AsyncGenerator[PipelineStatus, None]:
+        """
+        Stage: Select top articles and generate highlight blurbs.
+        Commits: highlights list to report.enrichments["highlights"].
+
+        Step A: Algorithmic top-5 selection from salience scores + category diversity.
+        Step B: Generate headline + takeaway blurbs for selected articles.
+        """
+        if not ctx.report:
+            yield PipelineStatus("highlights", "No report available", {})
+            return
+
+        yield PipelineStatus("highlights", "Selecting top articles and generating highlights...")
+
+        # RETRIEVE
+        associations = await self.association_service.get_visible_for_report(ctx.report.report_id)
+
+        # STEP A: Algorithmic selection
+        selected = self._select_highlight_articles(associations)
+
+        if not selected:
+            yield PipelineStatus("highlights", "No articles qualified for highlights", {"count": 0})
+            return
+
+        yield PipelineStatus(
+            "highlights",
+            f"Selected {len(selected)} articles, generating blurbs...",
+            {"selected": len(selected)},
+        )
+
+        # STEP B: Generate blurbs
+        stage_config = get_stage_config(ctx.llm_config, "highlight_blurb")
+        items = self.summary_service.build_highlight_blurb_items(selected)
+
+        if items:
+            results = await self.summary_service.generate("highlight_blurb",
+                items=items,
+                enrichment_config=ctx.enrichment_config,
+                model_config=stage_config,
+            )
+        else:
+            results = []
+
+        # BUILD HIGHLIGHTS
+        from utils.date_utils import format_pub_date
+        highlights = []
+        for i, assoc in enumerate(selected):
+            article = assoc.article
+            blurb = results[i].data if i < len(results) and results[i].ok and isinstance(results[i].data, dict) else None
+
+            # First author surname
+            authors = article.authors or []
+            first_author = ""
+            if isinstance(authors, list) and authors:
+                first = authors[0]
+                first_author = first.split(",")[0].split()[0] if isinstance(first, str) else ""
+
+            highlight = {
+                "article_id": article.article_id,
+                "pmid": article.pmid,
+                "headline": blurb["headline"] if blurb else article.title[:60],
+                "takeaway": blurb["takeaway"] if blurb else "",
+                "article_ref": {
+                    "first_author": first_author,
+                    "title": article.title,
+                    "journal": article.journal or "",
+                    "pub_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "",
+                },
+                "salience_score": (assoc.ai_enrichments or {}).get("salience_score", 0),
+                "category_id": (assoc.presentation_categories or [None])[0],
+            }
+            highlights.append(highlight)
+
+        # WRITE
+        await self.db.refresh(ctx.report)
+        self.report_service.update_enrichment(
+            ctx.report, "highlights", highlights, set_original=True
+        )
+        await self.db.commit()
+
+        yield PipelineStatus(
+            "highlights",
+            f"Generated {len(highlights)} highlights",
+            {"count": len(highlights), "headlines": [h["headline"] for h in highlights]},
+        )
+
+    def _select_highlight_articles(
+        self,
+        associations: list,
+        top_n: int = 5,
+    ) -> list:
+        """
+        Algorithmic top-N selection from salience scores with category diversity.
+
+        Rules:
+        - relevance_score >= 0.7
+        - Not a correction/erratum/retraction (title check)
+        - Rank by salience_score descending
+        - Max 2 per presentation category
+        - Final set spans >= 3 categories (best-effort)
+        """
+        candidates = []
+        for assoc in associations:
+            article = assoc.article
+            if not article:
+                continue
+            # Relevance gate
+            if (assoc.relevance_score or 0) < 0.7:
+                continue
+            # Skip corrections/errata
+            title_lower = (article.title or "").lower()
+            if any(title_lower.startswith(w) for w in ["correction:", "retraction:", "erratum:", "corrigendum:"]):
+                continue
+            salience = (assoc.ai_enrichments or {}).get("salience_score", 0)
+            candidates.append((assoc, salience))
+
+        # Sort by salience descending
+        candidates.sort(key=lambda x: x[1], reverse=True)
+
+        # Greedy pick with category diversity
+        selected = []
+        category_counts: dict = {}
+        for assoc, salience in candidates:
+            cats = assoc.presentation_categories or []
+            primary_cat = cats[0] if cats else "uncategorized"
+
+            if category_counts.get(primary_cat, 0) >= 2:
+                continue
+
+            selected.append(assoc)
+            category_counts[primary_cat] = category_counts.get(primary_cat, 0) + 1
+
+            if len(selected) >= top_n:
+                break
+
+        return selected
 
     async def _stage_generate_executive_summary(
         self, ctx: PipelineContext
@@ -1051,7 +1342,7 @@ class PipelineService:
         )
 
         # GENERATE: Call summary service (single item)
-        result = await self.summary_service.generate_executive_summary(
+        result = await self.summary_service.generate("executive_summary",
             items=item,
             enrichment_config=ctx.enrichment_config,
             model_config=stage_config,
@@ -1629,7 +1920,7 @@ Score from {{min_value}} to {{max_value}}."""
                 items.append({
                     "title": article.title or "Untitled",
                     "abstract": article.abstract or "",
-                    "ai_summary": assoc.ai_summary or "",  # Use AI summary if available
+                    "ai_summary": assoc.get_enrichment("article_summary") or "",  # Use AI summary if available
                     "journal": article.journal or "Unknown",
                     "publication_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "Unknown",
                     "categories_json": categories_json,

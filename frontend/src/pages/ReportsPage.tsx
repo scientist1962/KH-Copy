@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DocumentTextIcon, ChevronDownIcon, ChevronRightIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 
-import { Report, ReportWithArticles, ReportArticle } from '../types';
+import { Report, ReportWithArticles, ReportArticle, ReportHighlight } from '../types';
 import { ResearchStream, Category } from '../types';
 import { PayloadHandler } from '../types/chat';
 
@@ -856,7 +856,58 @@ export default function ReportsPage() {
 
                                     {/* Report Content */}
                                     <div className="p-6 space-y-6">
-                                        {/* Executive Summary */}
+                                        {/* Highlights (new — replaces exec summary as primary) */}
+                                        {selectedReport.enrichments?.highlights && selectedReport.enrichments.highlights.length > 0 && (
+                                            <div className="border border-orange-200 dark:border-orange-800/40 rounded-lg overflow-hidden">
+                                                <div className="bg-orange-50 dark:bg-orange-900/20 px-4 py-3 border-b border-orange-200 dark:border-orange-800/40">
+                                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                                        Highlights
+                                                    </h3>
+                                                </div>
+                                                <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
+                                                    {(selectedReport.enrichments.highlights as ReportHighlight[]).map((highlight, idx) => (
+                                                        <div
+                                                            key={highlight.article_id}
+                                                            className="px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer"
+                                                            onClick={() => {
+                                                                // Find and open the article in the viewer modal
+                                                                const articles = selectedReport?.articles || [];
+                                                                const articleIndex = articles.findIndex(
+                                                                    a => a.article_id === highlight.article_id
+                                                                );
+                                                                if (articleIndex >= 0) {
+                                                                    setArticleViewerArticles(articles);
+                                                                    setArticleViewerInitialIndex(articleIndex);
+                                                                    setArticleViewerIsFiltered(false);
+                                                                    setArticleViewerOpen(true);
+                                                                }
+                                                            }}
+                                                        >
+                                                            <div className="flex items-start gap-3">
+                                                                <span className="text-orange-500 dark:text-orange-400 font-bold text-sm mt-0.5 flex-shrink-0">
+                                                                    {idx + 1}.
+                                                                </span>
+                                                                <div className="min-w-0">
+                                                                    <p className="font-semibold text-gray-900 dark:text-white text-sm">
+                                                                        {highlight.headline}
+                                                                    </p>
+                                                                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                                                                        {highlight.takeaway}
+                                                                    </p>
+                                                                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                                                        {highlight.article_ref?.first_author}
+                                                                        {highlight.article_ref?.journal && ` \u2014 ${highlight.article_ref.journal}`}
+                                                                        {highlight.article_ref?.pub_date && `, ${highlight.article_ref.pub_date}`}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Executive Summary (collapsible, secondary to highlights) */}
                                         {selectedReport.enrichments?.executive_summary && (
                                             <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                                                 <button
@@ -884,20 +935,6 @@ export default function ReportsPage() {
                                                         </p>
                                                     </div>
                                                 )}
-                                            </div>
-                                        )}
-
-                                        {/* Key Highlights */}
-                                        {selectedReport.key_highlights && selectedReport.key_highlights.length > 0 && (
-                                            <div>
-                                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
-                                                    Key Highlights
-                                                </h3>
-                                                <ul className="list-disc list-inside space-y-2 text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
-                                                    {selectedReport.key_highlights.map((highlight, idx) => (
-                                                        <li key={idx}>{highlight}</li>
-                                                    ))}
-                                                </ul>
                                             </div>
                                         )}
 

@@ -1186,7 +1186,7 @@ class ReportService:
                     pub_year=article.pub_year,
                     pub_month=article.pub_month,
                     pub_day=article.pub_day,
-                    summary=assoc.ai_summary or (article.abstract[:300] + '...' if article.abstract and len(article.abstract) > 300 else article.abstract),
+                    summary=assoc.get_enrichment("article_summary") or (article.abstract[:300] + '...' if article.abstract and len(article.abstract) > 300 else article.abstract),
                     url=article.url or (f"https://pubmed.ncbi.nlm.nih.gov/{article.pmid}/" if article.pmid else None),
                     pmid=article.pmid,
                     article_id=article.article_id
@@ -1908,11 +1908,12 @@ class ReportService:
                 association.presentation_categories = categories
                 changes_made.append(('presentation_categories', json.dumps(old_val), json.dumps(categories)))
 
-        if ai_summary is not None and ai_summary != association.ai_summary:
-            old_val = association.ai_summary
+        current_summary = association.get_enrichment("article_summary")
+        if ai_summary is not None and ai_summary != current_summary:
+            old_val = current_summary
             if association.original_ai_summary is None and old_val:
                 association.original_ai_summary = old_val
-            association.ai_summary = ai_summary
+            association.set_enrichment("article_summary", ai_summary)
             changes_made.append(('ai_summary', old_val[:100] if old_val else None, ai_summary[:100]))
 
         if changes_made:
@@ -1938,7 +1939,7 @@ class ReportService:
             article_id=article_id,
             ranking=association.ranking,
             presentation_categories=association.presentation_categories or [],
-            ai_summary=association.ai_summary,
+            ai_summary=association.get_enrichment("article_summary"),
         )
 
     # =========================================================================
@@ -2327,7 +2328,7 @@ class ReportService:
             old_value_summary = f"{len(items)} article summaries"
 
             # GENERATE
-            results = await summary_service.generate_article_summary(
+            results = await summary_service.generate("article_summary",
                 items=items,
                 enrichment_config=enrichment_config,
                 model_config=model_config,
@@ -2338,7 +2339,7 @@ class ReportService:
             for i, result in enumerate(results):
                 if result.ok and result.data:
                     assoc = articles_with_abstracts[i]
-                    assoc.ai_summary = result.data
+                    assoc.set_enrichment("article_summary", result.data)
                     updated_count += 1
 
         elif prompt_type == 'category_summary':
@@ -2363,7 +2364,7 @@ class ReportService:
             old_value_summary = f"{len(items)} category summaries"
 
             # GENERATE
-            results = await summary_service.generate_category_summary(
+            results = await summary_service.generate("category_summary",
                 items=items,
                 enrichment_config=enrichment_config,
                 model_config=model_config,
@@ -2402,7 +2403,7 @@ class ReportService:
             )
 
             # GENERATE
-            result = await summary_service.generate_executive_summary(
+            result = await summary_service.generate("executive_summary",
                 items=item,
                 enrichment_config=enrichment_config,
                 model_config=model_config,
@@ -2471,7 +2472,7 @@ class ReportService:
                 pmid=assoc.article.pmid,
                 journal=assoc.article.journal,
                 pub_year=assoc.article.pub_year,
-                current_summary=assoc.ai_summary,
+                current_summary=assoc.get_enrichment("article_summary"),
             )
             for assoc in associations
         ]
@@ -2646,7 +2647,7 @@ class ReportService:
         items = summary_service.build_article_summary_items(articles_with_abstracts, stream)
 
         # Generate new summaries
-        results = await summary_service.generate_article_summary(
+        results = await summary_service.generate("article_summary",
             items=items,
             enrichment_config=enrichment_config,
             model_config=model_config,
@@ -2661,7 +2662,7 @@ class ReportService:
                 association_id=assoc.article_id,  # Composite PK, use article_id as identifier
                 title=assoc.article.title or "Untitled",
                 pmid=assoc.article.pmid,
-                current_summary=assoc.ai_summary,
+                current_summary=assoc.get_enrichment("article_summary"),
                 new_summary=result.data if result.ok else None,
                 error=result.error if not result.ok else None,
             ))
@@ -2724,7 +2725,7 @@ class ReportService:
             # Get the association
             assoc = await self.association_service.find(report_id, article_id)
             if assoc:
-                assoc.ai_summary = new_summary
+                assoc.set_enrichment("article_summary", new_summary)
                 updated_count += 1
             else:
                 not_found_count += 1
@@ -2836,7 +2837,7 @@ class ReportService:
 
         # Generate
         try:
-            result = await summary_service.generate_executive_summary(
+            result = await summary_service.generate("executive_summary",
                 items=item,
                 enrichment_config=enrichment_config,
                 model_config=model_config,
@@ -2995,7 +2996,7 @@ class ReportService:
             )
 
         # Generate
-        results = await summary_service.generate_category_summary(
+        results = await summary_service.generate("category_summary",
             items=items,
             enrichment_config=enrichment_config,
             model_config=model_config,
@@ -3223,7 +3224,7 @@ class ReportService:
         # Build items for batch analysis
         from agents.prompts.llm import LLMOptions
         items = [
-            build_stance_item(stream, assoc.article, assoc.ai_summary)
+            build_stance_item(stream, assoc.article, assoc.get_enrichment("article_summary"))
             for assoc in articles_with_abstracts
         ]
 

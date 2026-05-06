@@ -525,9 +525,27 @@ class ReportArticleAssociation(Base):
     original_presentation_categories = Column(JSON, nullable=True)
     original_ranking = Column(Integer, nullable=True)
 
-    # === AI SUMMARY (can be edited by curator) ===
-    ai_summary = Column(Text, nullable=True)  # Current summary (may be edited)
+    # === AI SUMMARY (legacy column — use get/set_enrichment("article_summary") instead) ===
+    ai_summary = Column(Text, nullable=True)  # Legacy: kept for backward compat, prefer ai_enrichments
     original_ai_summary = Column(Text, nullable=True)  # What AI originally generated
+
+    def get_enrichment(self, key: str):
+        """Get a value from ai_enrichments, with fallback to legacy ai_summary column."""
+        enrichments = self.ai_enrichments or {}
+        value = enrichments.get(key)
+        # Fallback: if requesting article_summary and not in enrichments, try legacy column
+        if value is None and key == "article_summary":
+            return self.ai_summary
+        return value
+
+    def set_enrichment(self, key: str, value):
+        """Set a value in ai_enrichments. For article_summary, also syncs legacy column."""
+        if self.ai_enrichments is None:
+            self.ai_enrichments = {}
+        self.ai_enrichments = {**self.ai_enrichments, key: value}
+        # Sync legacy column for backward compat with any raw SQL queries
+        if key == "article_summary":
+            self.ai_summary = value
 
     # === VISIBILITY FLAGS ===
     is_hidden = Column(Boolean, default=False, nullable=False)  # Soft-delete: hidden from report view

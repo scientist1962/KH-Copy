@@ -223,7 +223,6 @@ class ReportArticleAssociationService:
             presentation_categories=categories,
             original_presentation_categories=categories if not curator_added else [],
             original_ranking=ranking if not curator_added else None,
-            ai_summary=ai_summary,
             original_ai_summary=ai_summary if not curator_added else None,
             relevance_score=relevance_score,
             relevance_rationale=relevance_rationale,
@@ -232,6 +231,8 @@ class ReportArticleAssociationService:
             is_starred=False,
             is_read=False
         )
+        if ai_summary:
+            association.set_enrichment("article_summary", ai_summary)
         self.db.add(association)
         return association
 
@@ -362,7 +363,7 @@ class ReportArticleAssociationService:
         summary_count = 0
         for association, summary in summary_results:
             if summary:
-                association.ai_summary = summary
+                association.set_enrichment("article_summary", summary)
                 association.original_ai_summary = summary
                 summary_count += 1
         await self.db.commit()
@@ -397,6 +398,32 @@ class ReportArticleAssociationService:
                 stance_count += 1
         await self.db.commit()
         return stance_count
+
+    async def bulk_update_ai_enrichments_from_pipeline(
+        self,
+        updates: List[Tuple[ReportArticleAssociation, str, Any]]
+    ) -> int:
+        """Bulk update a specific key in ai_enrichments for multiple associations.
+
+        Args:
+            updates: List of (association, key, value) tuples.
+                e.g., (assoc, "opinionated_summary", "text...") or
+                      (assoc, "salience_score", 0.85)
+
+        Returns:
+            Number of associations updated
+        """
+        count = 0
+        for association, key, value in updates:
+            if association.ai_enrichments is None:
+                association.ai_enrichments = {}
+            association.ai_enrichments = {
+                **association.ai_enrichments,
+                key: value
+            }
+            count += 1
+        await self.db.commit()
+        return count
 
 
 # Dependency injection provider for async association service

@@ -61,7 +61,7 @@ def _to_report_article(info) -> ReportArticle:
         is_read=assoc.is_read,
         notes=assoc.notes,
         presentation_categories=assoc.presentation_categories or [],
-        ai_summary=assoc.ai_summary,
+        ai_summary=assoc.get_enrichment("article_summary"),
         ai_enrichments=assoc.ai_enrichments,
         report_id=info.report_id,
         report_name=info.report_name,

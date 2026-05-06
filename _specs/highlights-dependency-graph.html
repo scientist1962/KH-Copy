@@ -14,9 +14,130 @@
     min-height: 100vh;
   }
   h1 { font-size: 22px; font-weight: 600; color: #fff; text-align: center; }
-  .subtitle { font-size: 13px; color: #777; text-align: center; margin: 6px 0 8px; max-width: 700px; margin-left: auto; margin-right: auto; }
-  .note { font-size: 12px; color: #666; text-align: center; margin-bottom: 36px; max-width: 700px; margin-left: auto; margin-right: auto; font-style: italic; }
+  .subtitle { font-size: 13px; color: #777; text-align: center; margin: 6px 0 32px; max-width: 750px; margin-left: auto; margin-right: auto; }
 
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 0;
+    justify-content: center;
+    margin-bottom: 32px;
+  }
+  .tab-btn {
+    padding: 10px 32px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    background: #16181f;
+    border: 1px solid #2a2d35;
+    color: #888;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn:first-child { border-radius: 6px 0 0 6px; }
+  .tab-btn:last-child { border-radius: 0 6px 6px 0; }
+  .tab-btn.active {
+    background: #1e2130;
+    color: #e0e0e0;
+    border-color: #4a4d55;
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ══════════════════════════════════════════════════ */
+  /* TABLE TAB                                         */
+  /* ══════════════════════════════════════════════════ */
+  .table-wrap {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  .table-wrap h2 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #ccc;
+    margin: 28px 0 12px;
+  }
+  .table-wrap h2:first-child { margin-top: 0; }
+  .table-wrap p {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 28px;
+  }
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    background: #16181f;
+    border: 1px solid #2a2d35;
+    color: #aaa;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  td {
+    padding: 10px 14px;
+    border: 1px solid #1e2028;
+    vertical-align: top;
+    line-height: 1.5;
+  }
+  tr:nth-child(odd) td { background: #12141a; }
+  tr:nth-child(even) td { background: #14161e; }
+
+  .cell-prompt {
+    color: #e8b86a;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .cell-data { color: #c0c0c0; }
+  .cell-input { color: #6cb4ee; }
+  .cell-config { color: #c8bf6e; }
+  .cell-new {
+    font-size: 9px;
+    font-weight: 700;
+    color: #7cd6d6;
+    background: rgba(60,107,107,0.2);
+    border: 1px solid rgba(60,107,107,0.3);
+    border-radius: 3px;
+    padding: 1px 5px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .cell-note {
+    font-size: 11px;
+    color: #999;
+    font-style: italic;
+  }
+  .cell-algo {
+    color: #7cd6d6;
+    font-weight: 600;
+  }
+  .badge-type {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .badge-prompt { background: rgba(212,148,58,0.2); color: #d4943a; border: 1px solid rgba(212,148,58,0.3); }
+  .badge-algo { background: rgba(60,107,107,0.2); color: #7cd6d6; border: 1px solid rgba(60,107,107,0.3); }
+  .badge-assemble { background: rgba(139,139,58,0.2); color: #bbbb5a; border: 1px solid rgba(139,139,58,0.3); }
+
+  /* ══════════════════════════════════════════════════ */
+  /* GRAPH TAB                                         */
+  /* ══════════════════════════════════════════════════ */
   .canvas {
     position: relative;
     width: 960px;
@@ -29,7 +150,6 @@
     pointer-events: none;
     z-index: 1;
   }
-
   .node {
     position: absolute;
     border-radius: 10px;
@@ -68,80 +188,48 @@
     display: flex; align-items: center; justify-content: center;
     z-index: 3;
   }
+  .prompt {
+    position: absolute;
+    border-radius: 6px;
+    padding: 8px 16px;
+    text-align: center;
+    z-index: 2;
+    transition: transform 0.12s, box-shadow 0.12s;
+    background: #1a1714;
+    border: 1.5px solid #6b5030;
+    border-left: 4px solid #d4943a;
+  }
+  .prompt:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .prompt .tag { font-size: 8px; font-weight: 800; letter-spacing: 1.5px; color: #d4943a; opacity: 0.8; margin-bottom: 3px; }
+  .prompt .label { font-size: 12px; font-weight: 700; color: #e8b86a; font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; }
+  .prompt .detail { font-size: 10px; opacity: 0.6; margin-top: 2px; }
 
-  /* Color themes */
   .t-input  { background: #151d2a; border: 1.5px solid #2a4a6b; }
   .t-input .label { color: #6cb4ee; }
-
-  .t-config { background: #151d2a; border: 1.5px dashed #2a4a6b; }
-  .t-config .label { color: #6cb4ee; }
-
+  .t-stream { background: #1d1c15; border: 1.5px dashed #5a5530; }
+  .t-stream .label { color: #c8bf6e; }
   .t-neut   { background: #22211a; border: 1.5px solid #6b6a3a; }
   .t-neut .label { color: #d6d47c; }
   .t-neut .order-badge { background: #6b6a3a; color: #1a1a10; }
-
   .t-stance { background: #221a22; border: 1.5px solid #6b3a6b; }
   .t-stance .label { color: #d67cd6; }
   .t-stance .order-badge { background: #6b3a6b; color: #1a101a; }
-
   .t-rel    { background: #162216; border: 1.5px solid #3a6b3a; }
   .t-rel .label { color: #7cd67c; }
   .t-rel .order-badge { background: #3a6b3a; color: #101a10; }
-
   .t-opin   { background: #221a1a; border: 1.5px solid #6b3a3a; }
   .t-opin .label { color: #d67c7c; }
   .t-opin .order-badge { background: #6b3a3a; color: #1a1010; }
-
-  .t-imp    { background: #1a2222; border: 1.5px solid #3a6b6b; }
-  .t-imp .label { color: #7cd6d6; }
-  .t-imp .order-badge { background: #3a6b6b; color: #101a1a; }
-
+  .t-sal    { background: #1a2222; border: 1.5px solid #3a6b6b; }
+  .t-sal .label { color: #7cd6d6; }
+  .t-sal .order-badge { background: #3a6b6b; color: #101a1a; }
   .t-hl     { background: #22221a; border: 1.5px solid #8b8b3a; }
   .t-hl .label { color: #eeee7c; }
   .t-hl .order-badge { background: #8b8b3a; color: #1a1a10; }
 
-  /* Edge annotations */
-  .edge-note {
-    position: absolute;
-    font-size: 9px;
-    font-weight: 600;
-    letter-spacing: 0.6px;
-    padding: 2px 7px;
-    border-radius: 3px;
-    z-index: 3;
-    pointer-events: none;
-  }
-  .note-amber {
-    color: #e0a050;
-    background: rgba(224,160,80,0.12);
-    border: 1px solid rgba(224,160,80,0.3);
-  }
-  .note-green {
-    color: #7cd67c;
-    background: rgba(58,107,58,0.15);
-    border: 1px solid rgba(58,107,58,0.3);
-  }
-  .note-muted {
-    color: #888;
-    background: rgba(136,136,136,0.1);
-    border: 1px solid rgba(136,136,136,0.2);
-  }
-
-  /* Legend */
-  .legend {
-    display: flex; gap: 20px; flex-wrap: wrap;
-    justify-content: center;
-    margin-top: 20px;
-  }
-  .legend-item {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 11px; color: #777;
-  }
-  .lsw {
-    width: 10px; height: 10px; border-radius: 3px;
-  }
-
-  /* Input group containers */
   .input-group {
     position: absolute;
     border-radius: 12px;
@@ -149,158 +237,352 @@
     z-index: 0;
   }
   .input-group-label {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    margin-bottom: 10px;
-    text-align: center;
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1.5px;
+    margin-bottom: 10px; text-align: center;
   }
-  .group-article {
-    background: rgba(42, 74, 107, 0.08);
-    border: 1px solid rgba(42, 74, 107, 0.25);
-  }
+  .group-article { background: rgba(42,74,107,0.08); border: 1px solid rgba(42,74,107,0.25); }
   .group-article .input-group-label { color: #4a80b0; }
-  .group-stream {
-    background: rgba(107, 85, 42, 0.08);
-    border: 1px dashed rgba(160, 130, 60, 0.3);
-  }
+  .group-stream { background: rgba(107,85,42,0.08); border: 1px dashed rgba(160,130,60,0.3); }
   .group-stream .input-group-label { color: #b0a050; }
 
-  /* Override config nodes for stream group color */
-  .t-stream { background: #1d1c15; border: 1.5px dashed #5a5530; }
-  .t-stream .label { color: #c8bf6e; }
+  .edge-note {
+    position: absolute;
+    font-size: 9px; font-weight: 600;
+    letter-spacing: 0.6px;
+    padding: 2px 7px; border-radius: 3px;
+    z-index: 3; pointer-events: none;
+  }
+  .note-amber { color: #e0a050; background: rgba(224,160,80,0.12); border: 1px solid rgba(224,160,80,0.3); }
+
+  .legend {
+    display: flex; gap: 18px; flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 24px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #777; }
+  .lsw { width: 10px; height: 10px; border-radius: 3px; }
+  .lsw-prompt { width: 20px; height: 10px; border-radius: 3px; background: #1a1714; border: 1px solid #6b5030; border-left: 3px solid #d4943a; }
 </style>
 </head>
 <body>
 
 <h1>Article Data Products &mdash; Conceptual Dependency Model</h1>
-<p class="subtitle">Each box is a data product derived from an article. Arrows show "depends on". Numbered badges show conceptual evaluation order &mdash; understand first, then judge.</p>
-<p class="note">This is the ideal dependency graph, not the current pipeline order. The current pipeline scores relevance early for cost reasons (gatekeeper), but a fully-informed relevance assessment would come after understanding the article.</p>
+<p class="subtitle">How raw article data becomes highlights and opinionated summaries through a chain of prompts.</p>
 
-<div class="canvas" id="canvas" style="height: 1100px;">
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- TABS                                                              -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('table')">Dependencies Table</button>
+  <button class="tab-btn" onclick="showTab('graph')">Visual Graph</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- TAB 1: TABLE                                                      -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="tab-content active" id="tab-table">
+<div class="table-wrap">
+
+  <h2>Raw Inputs</h2>
+  <p>These are the starting materials. Everything else is derived from these.</p>
+  <table>
+    <tr>
+      <th style="width:30%">Input</th>
+      <th style="width:20%">Source</th>
+      <th>Description</th>
+    </tr>
+    <tr>
+      <td class="cell-input">Title</td>
+      <td>PubMed</td>
+      <td>Article title</td>
+    </tr>
+    <tr>
+      <td class="cell-input">Abstract</td>
+      <td>PubMed</td>
+      <td>Structured abstract (Background, Methods, Results, Conclusions)</td>
+    </tr>
+    <tr>
+      <td class="cell-input">Metadata</td>
+      <td>PubMed</td>
+      <td>Authors, journal, publication date, PMID, DOI</td>
+    </tr>
+    <tr>
+      <td class="cell-config">Stream Purpose</td>
+      <td>Stream config</td>
+      <td>High-level description of the research stream and its audience</td>
+    </tr>
+  </table>
+
+  <h2>Prompts, Inputs, and Outputs</h2>
+  <p>Each row is a prompt (or algorithm) that takes inputs and produces outputs. Inputs are always <strong>data products</strong> from earlier steps or raw inputs &mdash; never other prompts. Read top to bottom: each step can only use outputs from steps above it.</p>
+
+  <table>
+    <tr>
+      <th style="width:5%">#</th>
+      <th style="width:20%">Prompt</th>
+      <th style="width:35%">Inputs</th>
+      <th style="width:25%">Outputs</th>
+      <th style="width:15%">Notes</th>
+    </tr>
+    <tr>
+      <td>1</td>
+      <td><span class="badge-type badge-prompt">Prompt</span><br><span class="cell-prompt">Summary Prompt</span></td>
+      <td>
+        <span class="cell-input">Title</span><br>
+        <span class="cell-input">Abstract</span>
+      </td>
+      <td><span class="cell-data">Neutral AI Summary</span></td>
+      <td class="cell-note">Factual, technical, no opinion. "What does this paper say?"</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><span class="badge-type badge-prompt">Prompt</span><br><span class="cell-prompt">Stance Analysis Prompt</span></td>
+      <td>
+        <span class="cell-input">Title</span>, <span class="cell-input">Abstract</span><br>
+        <span class="cell-data">Neutral AI Summary</span><br>
+        <span class="cell-config">Stream Purpose</span>
+      </td>
+      <td><span class="cell-data">Stance Analysis</span><br><span class="cell-note">(direction, confidence, analysis, key factors)</span></td>
+      <td class="cell-note">"What are the implications, and for whom?"</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><span class="badge-type badge-prompt">Prompt</span><br><span class="cell-prompt">Filter Criteria</span><br><span class="cell-note">(user-authored &mdash; this IS the relevance prompt)</span></td>
+      <td>
+        <span class="cell-input">Title</span>, <span class="cell-input">Abstract</span><br>
+        <span class="cell-data">Neutral AI Summary</span><br>
+        <span class="cell-data">Stance Analysis</span>
+      </td>
+      <td>
+        <span class="cell-data">Relevance Score</span> <span class="cell-note">(0.0&ndash;1.0)</span><br>
+        <span class="cell-data">Relevance Reason</span>
+      </td>
+      <td class="cell-note">"Given all we know, does this belong in this stream?" Relevance Reason is the richest downstream signal.</td>
+    </tr>
+    <tr>
+      <td>4a</td>
+      <td><span class="badge-type badge-prompt">Prompt</span><br><span class="cell-prompt">Opinionated Summary Prompt</span><span class="cell-new">NEW</span></td>
+      <td>
+        <span class="cell-input">Title</span>, <span class="cell-input">Abstract</span><br>
+        <span class="cell-data">Neutral AI Summary</span><br>
+        <span class="cell-data">Stance Analysis</span><br>
+        <span class="cell-data">Relevance Reason</span>
+      </td>
+      <td><span class="cell-data">Opinionated AI Summary</span></td>
+      <td class="cell-note">"What does this mean for our side?" Written through the stance lens.</td>
+    </tr>
+    <tr>
+      <td>4b</td>
+      <td><span class="badge-type badge-prompt">Prompt</span><br><span class="cell-prompt">Salience Prompt</span><span class="cell-new">NEW</span></td>
+      <td>
+        <span class="cell-input">Title</span><br>
+        <span class="cell-data">Neutral AI Summary</span><br>
+        <span class="cell-data">Relevance Reason</span><br>
+        <span class="cell-data">Stance Analysis</span> <span class="cell-note">(clarity &amp; actionability)</span>
+      </td>
+      <td><span class="cell-data">Salience Score</span> <span class="cell-note">(0.0&ndash;1.0)</span></td>
+      <td class="cell-note">"Does this article stand out from the rest?"</td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td><span class="badge-type badge-algo">Algorithm</span><br><span class="cell-algo">Top-5 Selection</span></td>
+      <td>
+        <span class="cell-data">Salience Score</span><br>
+        <span class="cell-data">Category assignments</span>
+      </td>
+      <td><span class="cell-data">Selected Articles</span> <span class="cell-note">(list of 5)</span></td>
+      <td class="cell-note">No prompt. Greedy pick by salience rank with category diversity constraint.</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td><span class="badge-type badge-prompt">Prompt</span><br><span class="cell-prompt">Highlight Blurb Prompt</span><span class="cell-new">NEW</span></td>
+      <td>
+        <span class="cell-input">Title</span>, <span class="cell-input">Abstract</span><br>
+        <span class="cell-data">Opinionated AI Summary</span> <span class="cell-note">(signals what to emphasize)</span><br>
+        <span class="cell-data">Relevance Reason</span><br>
+        <span class="cell-data">Selected Articles</span> <span class="cell-note">(determines which articles get blurbs)</span>
+      </td>
+      <td><span class="cell-data">Highlight Blurb</span><br><span class="cell-note">(headline + takeaway)</span></td>
+      <td class="cell-note">"Knows the angle, writes it plain." Neutral tone, 8th-grade reading level.</td>
+    </tr>
+    <tr>
+      <td>&ndash;</td>
+      <td><span class="badge-type badge-assemble">Assembled</span><br><span class="cell-algo">Article Identifier</span></td>
+      <td>
+        <span class="cell-input">Metadata</span> <span class="cell-note">(first author, title, journal, date)</span>
+      </td>
+      <td><span class="cell-data">Article Identifier</span><br><span class="cell-note">(article_ref block)</span></td>
+      <td class="cell-note">No prompt. Assembled from metadata fields.</td>
+    </tr>
+  </table>
+
+  <h2>Key Principles</h2>
+  <table>
+    <tr>
+      <th style="width:30%">Rule</th>
+      <th>Explanation</th>
+    </tr>
+    <tr>
+      <td>Data &rarr; Prompt &rarr; Data</td>
+      <td>Prompts only receive data products as inputs and only produce data products as outputs. Prompts never connect to other prompts.</td>
+    </tr>
+    <tr>
+      <td>Understand first, then judge</td>
+      <td>Summary (step 1) and Stance (step 2) build understanding. Relevance (step 3) and Salience (step 4b) make judgments using that understanding.</td>
+    </tr>
+    <tr>
+      <td>Summary distills but doesn't replace</td>
+      <td>The Neutral AI Summary distills the article, but downstream prompts also receive Title + Abstract for specific details the summary may have dropped (concrete numbers, methodology, demographics).</td>
+    </tr>
+    <tr>
+      <td>Filter Criteria is a prompt, not an input</td>
+      <td>It's the user-authored LLM instruction that defines relevance. It sits in stream configuration but functions as the relevance prompt.</td>
+    </tr>
+    <tr>
+      <td>Stance informs, doesn't bias</td>
+      <td>Stance Analysis feeds Salience via clarity/actionability signals (how confidently the article supports any position), not via direction (which side it supports).</td>
+    </tr>
+    <tr>
+      <td>Opinionated Summary coordinates with Blurb</td>
+      <td>The Opinionated Summary identifies which finding to emphasize. The Blurb uses that emphasis but writes in neutral, plain language.</td>
+    </tr>
+  </table>
+
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- TAB 2: GRAPH                                                      -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-graph">
+
+<div class="canvas" id="canvas" style="height: 1440px;">
   <svg id="arrows"></svg>
 
-  <!-- ═══ INPUT GROUP: ARTICLE ═══ -->
-  <div class="input-group group-article" style="left:10px; top:0; width:610px; height:115px;">
+  <!-- INPUTS -->
+  <div class="input-group group-article" style="left:10px; top:0; width:560px; height:115px;">
     <div class="input-group-label">Article Inputs</div>
   </div>
-  <div class="node t-input" id="n-title" style="left:30px; top:35px; width:160px;">
+  <div class="node t-input" id="n-title" style="left:30px; top:35px; width:150px;">
     <div class="tag">from PubMed</div>
     <div class="label">Title</div>
   </div>
-  <div class="node t-input" id="n-abstract" style="left:220px; top:35px; width:160px;">
+  <div class="node t-input" id="n-abstract" style="left:210px; top:35px; width:150px;">
     <div class="tag">from PubMed</div>
     <div class="label">Abstract</div>
   </div>
-  <div class="node t-input" id="n-meta" style="left:410px; top:35px; width:190px;">
+  <div class="node t-input" id="n-meta" style="left:390px; top:35px; width:160px;">
     <div class="tag">from PubMed</div>
-    <div class="label">Article Metadata</div>
+    <div class="label">Metadata</div>
     <div class="detail">authors, journal, date, pmid</div>
   </div>
 
-  <!-- ═══ INPUT GROUP: STREAM ═══ -->
-  <div class="input-group group-stream" style="left:660px; top:0; width:290px; height:115px;">
+  <div class="input-group group-stream" style="left:700px; top:0; width:250px; height:100px;">
     <div class="input-group-label">Stream Configuration</div>
   </div>
-  <div class="node t-stream" id="n-criteria" style="left:675px; top:35px; width:125px;">
-    <div class="tag">config</div>
-    <div class="label">Filter Criteria</div>
-    <div class="detail">Defines "relevant"</div>
-  </div>
-  <div class="node t-stream" id="n-purpose" style="left:815px; top:35px; width:120px;">
+  <div class="node t-stream" id="n-purpose" style="left:750px; top:35px; width:150px;">
     <div class="tag">config</div>
     <div class="label">Stream Purpose</div>
     <div class="detail">Audience context</div>
   </div>
 
-  <!-- ═══ 1. NEUTRAL SUMMARY ═══ -->
-  <div class="node t-neut" id="n-neutral" style="left:230px; top:200px; width:240px;">
+  <!-- 1. NEUTRAL SUMMARY -->
+  <div class="prompt" id="p-summary" style="left:140px; top:160px; width:280px;">
+    <div class="tag">prompt</div>
+    <div class="label">Summary Prompt</div>
+    <div class="detail">Synthesize key findings, no opinion</div>
+  </div>
+  <div class="node t-neut" id="n-neutral" style="left:170px; top:250px; width:220px;">
     <div class="order-badge">1</div>
-    <div class="tag">derived &bull; LLM</div>
+    <div class="tag">output</div>
     <div class="label">Neutral AI Summary</div>
-    <div class="detail">Factual, technical, no opinion</div>
     <div class="q">"What does this paper say?"</div>
   </div>
 
-  <!-- ═══ 2. STANCE ANALYSIS ═══ -->
-  <div class="node t-stance" id="n-stance" style="left:240px; top:370px; width:260px;">
+  <!-- 2. STANCE -->
+  <div class="prompt" id="p-stance" style="left:250px; top:370px; width:280px;">
+    <div class="tag">prompt</div>
+    <div class="label">Stance Analysis Prompt</div>
+    <div class="detail">Classify litigation implications</div>
+  </div>
+  <div class="node t-stance" id="n-stance" style="left:250px; top:460px; width:260px;">
     <div class="order-badge">2</div>
-    <div class="tag">derived &bull; LLM</div>
+    <div class="tag">output</div>
     <div class="label">Stance Analysis</div>
     <div class="detail">Direction + confidence + analysis + key factors</div>
-    <div class="q">"What are the implications, and for whom?"</div>
   </div>
 
-  <!-- ═══ 3. RELEVANCE ═══ -->
-  <div class="node t-rel" id="n-relscore" style="left:120px; top:550px; width:190px;">
+  <!-- 3. RELEVANCE -->
+  <div class="prompt" id="n-criteria" style="left:230px; top:580px; width:300px;">
+    <div class="tag">prompt &bull; user-authored</div>
+    <div class="label">Filter Criteria</div>
+    <div class="detail">This IS the relevance prompt</div>
+  </div>
+  <div class="node t-rel" id="n-relscore" style="left:140px; top:670px; width:175px;">
     <div class="order-badge">3</div>
-    <div class="tag">derived &bull; LLM</div>
+    <div class="tag">output</div>
     <div class="label">Relevance Score</div>
     <div class="detail">0.0 &ndash; 1.0</div>
-    <div class="q">"Given all we know, does this belong?"</div>
   </div>
-  <div class="node t-rel" id="n-relreason" style="left:400px; top:550px; width:240px;">
+  <div class="node t-rel" id="n-relreason" style="left:400px; top:670px; width:220px;">
     <div class="order-badge">3</div>
-    <div class="tag">derived &bull; LLM</div>
+    <div class="tag">output</div>
     <div class="label">Relevance Reason</div>
-    <div class="detail">Why it matters &mdash; fully informed</div>
-    <div class="q">Richest downstream signal</div>
+    <div class="detail">Richest downstream signal</div>
   </div>
 
-  <!-- Annotation -->
-  <div class="edge-note note-green" style="left:700px; top:558px;">
-    Now informed by summary + stance
+  <!-- 4a. OPINIONATED SUMMARY -->
+  <div class="prompt" id="p-opinion" style="left:30px; top:830px; width:270px;">
+    <div class="tag">prompt &bull; new</div>
+    <div class="label">Opinionated Summary Prompt</div>
   </div>
-
-  <!-- ═══ 4. IMPORTANCE ═══ -->
-  <div class="node t-imp" id="n-salience" style="left:440px; top:720px; width:240px;">
+  <div class="node t-opin" id="n-opinion" style="left:40px; top:910px; width:240px;">
     <div class="order-badge">4</div>
-    <div class="tag">derived &bull; LLM &bull; NEW</div>
-    <div class="label">Salience Score</div>
-    <div class="detail">How much does this article stand out?</div>
-    <div class="q">"Does this stand out from the rest?"</div>
-  </div>
-
-  <!-- Annotation on stance→salience -->
-  <div class="edge-note note-amber" style="left:240px; top:670px;">
-    Clarity &amp; actionability, not direction
-  </div>
-
-  <!-- ═══ OPINIONATED SUMMARY (branches off stance, parallel to salience) ═══ -->
-  <div class="node t-opin" id="n-opinion" style="left:40px; top:720px; width:230px;">
-    <div class="order-badge">4</div>
-    <div class="tag">derived &bull; LLM &bull; NEW</div>
+    <div class="tag">output &bull; new</div>
     <div class="label">Opinionated AI Summary</div>
-    <div class="detail">Written through the stance lens</div>
     <div class="q">"What does this mean for our side?"</div>
   </div>
 
-  <!-- Annotation: opinionated summary feeds blurb -->
-  <div class="edge-note note-amber" style="left:210px; top:910px;">
-    Signals what to emphasize, not tone
+  <!-- 4b. SALIENCE -->
+  <div class="prompt" id="p-salience" style="left:520px; top:830px; width:250px;">
+    <div class="tag">prompt &bull; new</div>
+    <div class="label">Salience Prompt</div>
+  </div>
+  <div class="edge-note note-amber" style="left:430px; top:838px;">
+    Clarity, not direction
+  </div>
+  <div class="node t-sal" id="n-salience" style="left:530px; top:910px; width:220px;">
+    <div class="order-badge">4</div>
+    <div class="tag">output &bull; new</div>
+    <div class="label">Salience Score</div>
+    <div class="detail">0.0 &ndash; 1.0</div>
   </div>
 
-  <!-- ═══ 5. SELECTION ═══ -->
-  <div class="node t-imp" id="n-select" style="left:520px; top:870px; width:200px;">
+  <!-- 5. SELECTION -->
+  <div class="node t-sal" id="n-select" style="left:550px; top:1040px; width:200px;">
     <div class="order-badge">5</div>
-    <div class="tag">algorithmic &bull; NEW</div>
+    <div class="tag">algorithmic &bull; new</div>
     <div class="label">Top-5 Selection</div>
     <div class="detail">Salience rank + category diversity</div>
   </div>
 
-  <!-- ═══ 6. OUTPUTS ═══ -->
-  <div class="node t-hl" id="n-blurb" style="left:360px; top:1000px; width:210px;">
+  <!-- 6. BLURB -->
+  <div class="prompt" id="p-blurb" style="left:310px; top:1170px; width:280px;">
+    <div class="tag">prompt &bull; new</div>
+    <div class="label">Highlight Blurb Prompt</div>
+    <div class="detail">Plain-English, 8th-grade level</div>
+  </div>
+  <div class="node t-hl" id="n-blurb" style="left:330px; top:1260px; width:210px;">
     <div class="order-badge">6</div>
-    <div class="tag">derived &bull; LLM &bull; NEW</div>
+    <div class="tag">output &bull; new</div>
     <div class="label">Highlight Blurb</div>
-    <div class="detail">Headline + takeaway, neutral tone</div>
-    <div class="q">Knows the angle, writes it plain</div>
+    <div class="detail">Headline + takeaway</div>
   </div>
 
-  <div class="node t-hl" id="n-ref" style="left:650px; top:1000px; width:200px;">
+  <div class="node t-hl" id="n-ref" style="left:620px; top:1260px; width:200px;">
     <div class="order-badge">6</div>
-    <div class="tag">assembled &bull; NEW</div>
+    <div class="tag">assembled &bull; new</div>
     <div class="label">Article Identifier</div>
     <div class="detail">author + title + journal + date</div>
   </div>
@@ -308,22 +590,35 @@
 
 <div class="legend">
   <div class="legend-item"><div class="lsw" style="background:#2a4a6b;"></div>Article Input</div>
-  <div class="legend-item"><div class="lsw" style="background:#5a5530; border: 1px dashed #8a8540;"></div>Stream Config</div>
-  <div class="legend-item"><div class="lsw" style="background:#6b6a3a;"></div>1. Neutral Summary</div>
-  <div class="legend-item"><div class="lsw" style="background:#6b3a6b;"></div>2. Stance Analysis</div>
-  <div class="legend-item"><div class="lsw" style="background:#3a6b3a;"></div>3. Relevance</div>
-  <div class="legend-item"><div class="lsw" style="background:#6b3a3a;"></div>4. Opinionated Summary</div>
-  <div class="legend-item"><div class="lsw" style="background:#3a6b6b;"></div>4. Salience / 5. Selection</div>
-  <div class="legend-item"><div class="lsw" style="background:#8b8b3a;"></div>6. Highlight Output</div>
+  <div class="legend-item"><div class="lsw" style="background:#5a5530; border:1px dashed #8a8540;"></div>Stream Config</div>
+  <div class="legend-item"><div class="lsw-prompt"></div>Prompt</div>
+  <div class="legend-item"><div class="lsw" style="background:#6b6a3a;"></div>Neutral Summary</div>
+  <div class="legend-item"><div class="lsw" style="background:#6b3a6b;"></div>Stance</div>
+  <div class="legend-item"><div class="lsw" style="background:#3a6b3a;"></div>Relevance</div>
+  <div class="legend-item"><div class="lsw" style="background:#6b3a3a;"></div>Opinionated Summary</div>
+  <div class="legend-item"><div class="lsw" style="background:#3a6b6b;"></div>Salience / Selection</div>
+  <div class="legend-item"><div class="lsw" style="background:#8b8b3a;"></div>Highlight Output</div>
 </div>
 
+</div><!-- /tab-graph -->
+
 <script>
+// ── Tab switching ──
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelector(`.tab-btn[onclick*="${name}"]`).classList.add('active');
+  if (name === 'graph') setTimeout(draw, 50);
+}
+
+// ── Graph drawing ──
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const canvas = document.getElementById('canvas');
-const svg = document.getElementById('arrows');
 
 function rect(id) {
   const el = document.getElementById(id);
+  const canvas = document.getElementById('canvas');
+  if (!el || !canvas) return null;
   const cr = canvas.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   return {
@@ -337,102 +632,96 @@ function rect(id) {
 }
 
 function edge(fromId, toId, color, opts = {}) {
-  const f = rect(fromId);
-  const t = rect(toId);
+  const svg = document.getElementById('arrows');
+  const f = rect(fromId), t = rect(toId);
+  if (!f || !t) return;
 
-  let x1 = f.cx, y1 = f.b;
-  let x2 = t.cx, y2 = t.t;
-
-  // Side-to-side if roughly same row
-  if (Math.abs(f.cy - t.cy) < 30) {
+  let x1 = f.cx, y1 = f.b, x2 = t.cx, y2 = t.t;
+  if (Math.abs(f.cy - t.cy) < 40) {
     if (f.cx < t.cx) { x1 = f.r; y1 = f.cy; x2 = t.l; y2 = t.cy; }
     else { x1 = f.l; y1 = f.cy; x2 = t.r; y2 = t.cy; }
   }
 
   const dx = x2 - x1, dy = y2 - y1;
-  const cx1 = x1 + dx * 0.1, cy1 = y1 + dy * 0.55;
-  const cx2 = x1 + dx * 0.9, cy2 = y1 + dy * 0.45;
+  const cx1 = x1 + dx * 0.15, cy1 = y1 + dy * 0.55;
+  const cx2 = x1 + dx * 0.85, cy2 = y1 + dy * 0.45;
 
   const path = document.createElementNS(SVG_NS, 'path');
   path.setAttribute('d', `M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`);
   path.setAttribute('fill', 'none');
   path.setAttribute('stroke', color);
   path.setAttribute('stroke-width', opts.w || '1.5');
-  path.setAttribute('opacity', opts.o || '0.4');
+  path.setAttribute('opacity', opts.o || '0.45');
   if (opts.dash) path.setAttribute('stroke-dasharray', '5,4');
 
   const angle = Math.atan2(y2 - cy2, x2 - cx2);
   const hl = 7;
   const head = document.createElementNS(SVG_NS, 'polygon');
   head.setAttribute('points',
-    `${x2},${y2} ${x2 - hl*Math.cos(angle-0.35)},${y2 - hl*Math.sin(angle-0.35)} ${x2 - hl*Math.cos(angle+0.35)},${y2 - hl*Math.sin(angle+0.35)}`);
+    `${x2},${y2} ${x2-hl*Math.cos(angle-0.35)},${y2-hl*Math.sin(angle-0.35)} ${x2-hl*Math.cos(angle+0.35)},${y2-hl*Math.sin(angle+0.35)}`);
   head.setAttribute('fill', color);
-  head.setAttribute('opacity', opts.o || '0.5');
+  head.setAttribute('opacity', opts.o || '0.55');
 
   svg.appendChild(path);
   svg.appendChild(head);
 }
 
 function draw() {
+  const svg = document.getElementById('arrows');
+  const canvas = document.getElementById('canvas');
+  if (!svg || !canvas) return;
   svg.innerHTML = '';
   svg.setAttribute('viewBox', `0 0 ${canvas.offsetWidth} ${canvas.offsetHeight}`);
   svg.style.height = canvas.offsetHeight + 'px';
 
-  const Y = '#8b8a3a';  // neutral yellow
-  const P = '#7b4a7b';  // stance purple
-  const G = '#4a8b4a';  // relevance green
-  const R = '#8b4a4a';  // opinionated red
-  const C = '#4a8b8b';  // salience cyan
-  const H = '#9b9b3a';  // highlight gold
-  const B = '#4a6a9b';  // config blue
+  const PR = '#d4943a'; // into prompt
+  const Y  = '#8b8a3a'; // neutral out
+  const P  = '#7b4a7b'; // stance out
+  const G  = '#4a8b4a'; // relevance out
+  const R  = '#8b4a4a'; // opinionated out
+  const C  = '#4a8b8b'; // salience out
+  const H  = '#9b9b3a'; // highlight out
 
-  // ── Raw → Neutral Summary ──
-  edge('n-title',    'n-neutral', Y);
-  edge('n-abstract', 'n-neutral', Y);
+  // 1. Title + Abstract → Summary Prompt → Neutral Summary
+  edge('n-title',    'p-summary', PR);
+  edge('n-abstract', 'p-summary', PR);
+  edge('p-summary',  'n-neutral', Y);
 
-  // ── Neutral + raw + purpose → Stance ──
-  edge('n-neutral',  'n-stance', P);
-  edge('n-title',    'n-stance', P, { o: '0.2' });
-  edge('n-abstract', 'n-stance', P, { o: '0.2' });
-  edge('n-purpose',  'n-stance', P, { dash: true, o: '0.2' });
+  // 2. Neutral Summary + Stream Purpose → Stance Prompt → Stance
+  edge('n-neutral',  'p-stance', PR);
+  edge('n-purpose',  'p-stance', PR);
+  edge('p-stance',   'n-stance', P);
 
-  // ── Summary + Stance + raw + criteria → Relevance ──
-  edge('n-neutral',  'n-relscore',  G);
-  edge('n-neutral',  'n-relreason', G);
-  edge('n-stance',   'n-relscore',  G);
-  edge('n-stance',   'n-relreason', G);
-  edge('n-title',    'n-relscore',  G, { o: '0.15' });
-  edge('n-abstract', 'n-relreason', G, { o: '0.15' });
-  edge('n-criteria', 'n-relscore',  G, { dash: true, o: '0.25' });
-  edge('n-criteria', 'n-relreason', G, { dash: true, o: '0.25' });
+  // 3. Neutral Summary + Stance → Filter Criteria → Relevance Score + Reason
+  edge('n-neutral',  'n-criteria', PR);
+  edge('n-stance',   'n-criteria', PR);
+  edge('n-criteria', 'n-relscore',  G);
+  edge('n-criteria', 'n-relreason', G);
 
-  // ── Stance + relevance reason → Opinionated Summary ──
-  edge('n-stance',     'n-opinion', R);
-  edge('n-relreason',  'n-opinion', R, { o: '0.3' });
-  edge('n-title',      'n-opinion', R, { o: '0.15' });
-  edge('n-abstract',   'n-opinion', R, { o: '0.15' });
+  // 4a. Stance + Relevance Reason → Opinionated Summary Prompt → Opinionated Summary
+  edge('n-stance',    'p-opinion', PR);
+  edge('n-relreason', 'p-opinion', PR);
+  edge('p-opinion',   'n-opinion', R);
 
-  // ── Relevance + stance + summary + config → Salience ──
-  edge('n-relreason',  'n-salience', C);
-  edge('n-relscore',   'n-salience', C, { o: '0.25' });
-  edge('n-neutral',    'n-salience', C, { o: '0.2' });
-  edge('n-stance',     'n-salience', '#e0a050', { dash: true, o: '0.35' });
-  edge('n-purpose',    'n-salience', C, { dash: true, o: '0.15' });
-  edge('n-criteria',   'n-salience', C, { dash: true, o: '0.15' });
+  // 4b. Relevance Reason + Stance (clarity) → Salience Prompt → Salience Score
+  edge('n-relreason', 'p-salience', PR);
+  edge('n-stance',    'p-salience', '#e0a050', { dash: true, o: '0.4' });
+  edge('p-salience',  'n-salience', C);
 
-  // ── Salience → Selection ──
+  // 5. Salience → Selection (algorithmic)
   edge('n-salience', 'n-select', C);
 
-  // ── Selection + opinionated summary → Blurb ──
-  edge('n-select',    'n-blurb', H);
-  edge('n-relreason', 'n-blurb', H, { o: '0.2' });
-  edge('n-opinion',   'n-blurb', R, { o: '0.35' });
+  // 6. Selection + Opinionated Summary + Relevance Reason → Blurb Prompt → Blurb
+  edge('n-select',    'p-blurb', PR);
+  edge('n-opinion',   'p-blurb', PR);
+  edge('n-relreason', 'p-blurb', PR);
+  edge('p-blurb',     'n-blurb', H);
 
-  // ── Metadata → Article Ref ──
+  // Metadata → Article Ref (assembled)
   edge('n-meta', 'n-ref', H, { dash: true });
 }
 
-window.addEventListener('load', () => setTimeout(draw, 80));
+window.addEventListener('load', () => setTimeout(draw, 150));
 window.addEventListener('resize', draw);
 </script>
 

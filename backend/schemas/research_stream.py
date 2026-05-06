@@ -192,8 +192,17 @@ class EnrichmentConfig(BaseModel):
     - {stream.name}, {stream.purpose}
     - {articles.count}, {articles.formatted}
     - {categories.count}, {categories.summaries}
+
+    Slugs available for opinionated_summary:
+    - {stance.analysis}, {relevance.reason}
+
+    Slugs available for salience_score:
+    - {relevance.reason}, {stance.stance}, {stance.confidence}
+
+    Slugs available for highlight_blurb:
+    - {opinionated_summary}, {relevance.reason}
     """
-    prompts: Dict[str, PromptTemplate] = Field(default_factory=dict, description="Custom prompts keyed by type: 'article_summary', 'category_summary', 'executive_summary'")
+    prompts: Dict[str, PromptTemplate] = Field(default_factory=dict, description="Custom prompts keyed by type: 'article_summary', 'category_summary', 'executive_summary', 'opinionated_summary', 'salience_score', 'highlight_blurb'")
 
 
 # ============================================================================

@@ -58,10 +58,13 @@ export interface ModelInfo {
  */
 export interface PipelineLLMConfig {
     semantic_filter?: StageConfig;
-    categorization?: StageConfig;
     article_summary?: StageConfig;
     stance_analysis?: StageConfig;
+    categorization?: StageConfig;
     category_summary?: StageConfig;
+    opinionated_summary?: StageConfig;
+    salience_score?: StageConfig;
+    highlight_blurb?: StageConfig;
     executive_summary?: StageConfig;
 }
 
@@ -89,10 +92,13 @@ export const DEFAULT_STAGE_CONFIG: StageConfig = {
 
 export const DEFAULT_PIPELINE_CONFIG: Required<PipelineLLMConfig> = {
     semantic_filter: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 10 },
-    categorization: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 10 },
     article_summary: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 5 },
     stance_analysis: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 5 },
+    categorization: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 10 },
     category_summary: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 5 },
+    opinionated_summary: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 5 },
+    salience_score: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 5 },
+    highlight_blurb: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 5 },
     executive_summary: { model_id: 'gpt-4.1', temperature: 0.0, max_tokens: 2000, max_concurrent: 1 },
 };
 
