@@ -27,7 +27,7 @@ from config.settings import settings
 from database import get_async_db
 from services.user_service import UserService
 from services.email_template_service import (
-    EmailTemplateService, EmailReportData, EmailCategory, EmailArticle
+    EmailTemplateService, EmailReportData, EmailCategory, EmailArticle, EmailHighlight
 )
 
 logger = logging.getLogger(__name__)
@@ -1192,10 +1192,11 @@ class ReportService:
                     article_id=article.article_id
                 ))
 
-        # Get enrichments for summaries
+        # Get enrichments for summaries and highlights
         enrichments = report.enrichments or {}
         executive_summary = enrichments.get('executive_summary', '')
         category_summaries = enrichments.get('category_summaries', {})
+        raw_highlights = enrichments.get('highlights', [])
 
         # Build email categories in presentation config order (same order as category config screen)
         email_categories = []
@@ -1253,12 +1254,26 @@ class ReportService:
         if not publication_date and report.report_date:
             publication_date = report.report_date.strftime('%b %d, %Y')
 
+        # Build highlights for email
+        email_highlights = []
+        for h in (raw_highlights or []):
+            if isinstance(h, dict) and h.get('headline'):
+                ref = h.get('article_ref', {})
+                email_highlights.append(EmailHighlight(
+                    headline=h['headline'],
+                    takeaway=h.get('takeaway', ''),
+                    first_author=ref.get('first_author', ''),
+                    journal=ref.get('journal', ''),
+                    pub_date=ref.get('pub_date', ''),
+                ))
+
         email_data = EmailReportData(
             report_name=report.report_name,
             stream_name=stream.stream_name,
             report_date=publication_date,  # Use publication date (end_date + 1) for Generated date
             executive_summary=executive_summary,
             categories=email_categories,
+            highlights=email_highlights,
             report_url=report_url,
             date_range_start=date_range_start,
             date_range_end=date_range_end

@@ -44,6 +44,16 @@ class EmailCategory:
 
 
 @dataclass
+class EmailHighlight:
+    """A single highlight for the email"""
+    headline: str
+    takeaway: str
+    first_author: str = ""
+    journal: str = ""
+    pub_date: str = ""
+
+
+@dataclass
 class EmailReportData:
     """All data needed to generate a report email"""
     report_name: str
@@ -52,6 +62,7 @@ class EmailReportData:
     executive_summary: str
     categories: List[EmailCategory]
     uncategorized_articles: List[EmailArticle] = None
+    highlights: List[EmailHighlight] = None
     report_url: Optional[str] = None  # Link to view full report on site
     date_range_start: Optional[str] = None  # Start of date range (e.g., "Jan 18, 2026")
     date_range_end: Optional[str] = None  # End of date range (e.g., "Jan 24, 2026")
@@ -60,6 +71,8 @@ class EmailReportData:
     def __post_init__(self):
         if self.uncategorized_articles is None:
             self.uncategorized_articles = []
+        if self.highlights is None:
+            self.highlights = []
 
 
 class EmailTemplateService:
@@ -78,8 +91,13 @@ class EmailTemplateService:
         html_parts = [
             self._html_header(data),
             self._view_online_section(data.report_url),
-            self._executive_summary_section(data.executive_summary),
         ]
+
+        # Show highlights if available, otherwise fall back to executive summary
+        if data.highlights:
+            html_parts.append(self._highlights_section(data.highlights))
+        else:
+            html_parts.append(self._executive_summary_section(data.executive_summary))
 
         # Add each category section
         for category in data.categories:
@@ -301,6 +319,41 @@ class EmailTemplateService:
         <div class="executive-summary">
             <h2>Executive Summary</h2>
             <p>{self._format_text(summary)}</p>
+        </div>'''
+
+    def _highlights_section(self, highlights: List[EmailHighlight]) -> str:
+        """Generate highlights section (replaces executive summary when available)"""
+        if not highlights:
+            return ''
+
+        items_html = ''
+        for i, h in enumerate(highlights, 1):
+            citation = h.first_author
+            if h.journal:
+                citation += f' — {h.journal}'
+            if h.pub_date:
+                citation += f', {h.pub_date}'
+
+            items_html += f'''
+                <tr>
+                    <td style="padding: 12px 16px; border-bottom: 1px solid #f3f4f6; vertical-align: top;">
+                        <span style="color: #d97706; font-weight: 700; font-size: 14px;">{i}.</span>
+                    </td>
+                    <td style="padding: 12px 16px 12px 0; border-bottom: 1px solid #f3f4f6;">
+                        <div style="font-weight: 600; color: #111827; font-size: 14px; line-height: 1.4;">{h.headline}</div>
+                        <div style="color: #4b5563; font-size: 13px; margin-top: 4px; line-height: 1.4;">{h.takeaway}</div>
+                        <div style="color: #9ca3af; font-size: 12px; margin-top: 4px;">{citation}</div>
+                    </td>
+                </tr>'''
+
+        return f'''
+        <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; margin: 24px 0; overflow: hidden;">
+            <div style="padding: 16px 20px; border-bottom: 1px solid #fde68a;">
+                <h2 style="margin: 0; font-size: 18px; color: #111827;">Highlights</h2>
+            </div>
+            <table style="width: 100%; border-collapse: collapse;">
+                {items_html}
+            </table>
         </div>'''
 
     def _category_section(
