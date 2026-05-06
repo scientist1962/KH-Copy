@@ -235,6 +235,10 @@ Abstract: {abstract}
 # What to Emphasize
 {opinionated_summary}
 
+# Litigation Stance (context only — never mention in output)
+Direction: {stance} (confidence {stance_confidence})
+{stance_analysis}
+
 # Why It Matters
 {relevance_reason}
 
@@ -310,6 +314,9 @@ PROMPT_SLUGS = {
         ("{article.abstract}", "abstract", "Article abstract"),
         ("{opinionated_summary}", "opinionated_summary", "Litigation-oriented summary of the article"),
         ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
+        ("{stance.stance}", "stance", "Stance direction: pro-defense, pro-plaintiff, neutral, mixed, unclear"),
+        ("{stance.confidence}", "stance_confidence", "Confidence in the stance assessment (0-1)"),
+        ("{stance.analysis}", "stance_analysis", "Full stance analysis rationale"),
     ],
 }
 
@@ -819,8 +826,9 @@ class ReportSummaryService:
         """
         Build items for highlight blurb generation.
 
-        Requires opinionated summary and relevance reason to already be populated.
-        Only called for articles that passed top-5 selection.
+        Requires opinionated summary, stance analysis, and relevance reason
+        to already be populated. Only called for articles that passed top-5
+        selection.
         """
         items = []
         for assoc in associations:
@@ -831,12 +839,25 @@ class ReportSummaryService:
             opinionated = (assoc.ai_enrichments or {}).get("opinionated_summary", "")
             relevance = assoc.relevance_rationale or ""
 
+            stance = (assoc.ai_enrichments or {}).get("stance_analysis", {})
+            if isinstance(stance, dict):
+                stance_dir = stance.get("stance", "unclear")
+                stance_conf = str(stance.get("confidence", 0))
+                stance_text = stance.get("analysis", "")
+            else:
+                stance_dir = "unclear"
+                stance_conf = "0"
+                stance_text = ""
+
             items.append({
                 "id": article.article_id,
                 "title": article.title or "Untitled",
                 "abstract": article.abstract or "",
                 "opinionated_summary": opinionated,
                 "relevance_reason": relevance,
+                "stance": stance_dir,
+                "stance_confidence": stance_conf,
+                "stance_analysis": stance_text,
             })
         return items
 
