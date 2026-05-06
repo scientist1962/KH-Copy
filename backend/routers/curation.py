@@ -1874,6 +1874,48 @@ async def batch_update_enrichments(
             except Exception as e:
                 logger.warning(f"Failed to update article {update.article_id}: {e}")
 
+        # For highlight_blurb, also assemble the report-level highlights array
+        if enrichment_type == "highlight_blurb" and updated > 0:
+            from utils.date_utils import format_pub_date
+            report = (await service.get_curation_view(report_id, current_user.user_id)).report
+            associations = await service.association_service.get_visible_for_report(report_id)
+
+            highlights = []
+            for assoc in associations:
+                blurb = assoc.get_enrichment("highlight_blurb")
+                if not blurb or not isinstance(blurb, dict):
+                    continue
+                article = assoc.article
+                if not article:
+                    continue
+
+                authors = article.authors or []
+                first_author = ""
+                if isinstance(authors, list) and authors:
+                    first = authors[0]
+                    first_author = first.split(",")[0].split()[0] if isinstance(first, str) else ""
+
+                highlights.append({
+                    "article_id": article.article_id,
+                    "pmid": article.pmid,
+                    "headline": blurb.get("headline", article.title[:60]),
+                    "takeaway": blurb.get("takeaway", ""),
+                    "article_ref": {
+                        "first_author": first_author,
+                        "title": article.title,
+                        "journal": article.journal or "",
+                        "pub_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "",
+                    },
+                    "salience_score": (assoc.ai_enrichments or {}).get("salience_score", 0),
+                    "category_id": (assoc.presentation_categories or [None])[0],
+                })
+
+            # Sort by salience descending, limit to top 5
+            highlights.sort(key=lambda h: h.get("salience_score", 0) if isinstance(h.get("salience_score"), (int, float)) else 0, reverse=True)
+            highlights = highlights[:5]
+
+            service.update_enrichment(report, "highlights", highlights)
+
         await db.commit()
 
         return BatchUpdateEnrichmentsResponse(

@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Claude Code Agent Concepts — Cheat Sheet</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --bg-elev: #1a1f29;
+    --bg-elev-2: #232936;
+    --border: #2d3441;
+    --text: #e6e9ef;
+    --text-dim: #8b95a7;
+    --text-muted: #5a6479;
+    --accent: #61afef;
+    --accent-2: #c678dd;
+    --accent-3: #98c379;
+    --accent-4: #e5c07b;
+    --accent-5: #e06c75;
+    --code-bg: #11151c;
+    --code-text: #abb2bf;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    height: 100vh;
+  }
+  /* Sidebar */
+  aside {
+    background: var(--bg-elev);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 20px 0;
+  }
+  .sidebar-header {
+    padding: 0 20px 18px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .sidebar-header h1 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .sidebar-header p {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .nav-group { margin-bottom: 16px; }
+  .nav-group-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    padding: 8px 20px 6px 20px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 20px;
+    cursor: pointer;
+    color: var(--text-dim);
+    border-left: 3px solid transparent;
+    transition: all 0.12s;
+    font-size: 13px;
+    user-select: none;
+  }
+  .nav-item:hover {
+    background: var(--bg-elev-2);
+    color: var(--text);
+  }
+  .nav-item.active {
+    background: var(--bg-elev-2);
+    color: var(--text);
+    border-left-color: var(--accent);
+    font-weight: 500;
+  }
+  .nav-item .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    opacity: 0.5;
+  }
+  .nav-item .dot.cli   { background: var(--accent); }
+  .nav-item .dot.ext   { background: var(--accent-2); }
+  .nav-item .dot.prog  { background: var(--accent-3); }
+  .nav-item .dot.lifec { background: var(--accent-4); }
+
+  /* Main */
+  main {
+    overflow-y: auto;
+    padding: 40px 56px;
+    max-width: 1100px;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  h2 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+  h2 .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    margin-left: 10px;
+    vertical-align: middle;
+    letter-spacing: 0.04em;
+  }
+  .badge.cli   { background: rgba(97,175,239,0.15);  color: var(--accent); }
+  .badge.ext   { background: rgba(198,120,221,0.15); color: var(--accent-2); }
+  .badge.prog  { background: rgba(152,195,121,0.15); color: var(--accent-3); }
+  .badge.lifec { background: rgba(229,192,123,0.15); color: var(--accent-4); }
+  .badge.exp   { background: rgba(224,108,117,0.15); color: var(--accent-5); }
+
+  .tagline {
+    font-size: 16px;
+    color: var(--text-dim);
+    font-style: italic;
+    margin-bottom: 28px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 28px 0 10px 0;
+    color: var(--text);
+    letter-spacing: 0.01em;
+  }
+  h3::before {
+    content: "▸ ";
+    color: var(--accent);
+    margin-right: 4px;
+  }
+  p { margin-bottom: 12px; color: var(--text); }
+  ul { margin: 8px 0 14px 22px; }
+  li { margin-bottom: 6px; }
+  code {
+    background: var(--code-bg);
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-family: "JetBrains Mono", "SF Mono", Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--accent-4);
+    border: 1px solid var(--border);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 10px 0 16px 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  pre code {
+    background: transparent;
+    padding: 0;
+    border: none;
+    color: var(--code-text);
+    font-size: 12.5px;
+  }
+  /* Simple syntax tinting */
+  .k  { color: #c678dd; }   /* keyword */
+  .s  { color: #98c379; }   /* string */
+  .c  { color: #5c6370; font-style: italic; } /* comment */
+  .n  { color: #61afef; }   /* name */
+  .y  { color: #e5c07b; }   /* yaml key */
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--bg-elev);
+    font-weight: 600;
+    color: var(--text);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  tr:hover td { background: var(--bg-elev); }
+
+  .callout {
+    background: var(--bg-elev);
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 4px;
+    margin: 14px 0;
+    font-size: 13px;
+  }
+  .callout.warn { border-left-color: var(--accent-5); }
+  .callout strong { color: var(--text); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 14px 0;
+  }
+  .card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .card h4 {
+    font-size: 13px;
+    color: var(--accent);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .kv {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    gap: 8px 16px;
+    font-size: 13px;
+    margin: 10px 0;
+  }
+  .kv .k-name {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  .kv .k-val { color: var(--text); }
+
+  .footer-note {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+  .footer-note a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .footer-note a:hover { text-decoration: underline; }
+
+  /* Decision matrix on overview */
+  .decision-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin: 14px 0;
+  }
+  .decision-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .decision-card .label {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .decision-card .target {
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+  .decision-card p { font-size: 13px; color: var(--text-dim); margin: 0; }
+
+  /* How-to step blocks */
+  .howto {
+    background: linear-gradient(180deg, rgba(152,195,121,0.04), transparent);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent-3);
+    border-radius: 6px;
+    padding: 16px 20px;
+    margin: 14px 0 18px 0;
+  }
+  .howto-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--accent-3);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .howto ol { margin-left: 20px; }
+  .howto ol li { margin-bottom: 10px; }
+  .howto pre { margin: 6px 0 4px 0; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <div class="sidebar-header">
+      <h1>Claude Code Agents</h1>
+      <p>Cheat Sheet</p>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-title">Start Here</div>
+      <div class="nav-item active" data-target="overview">Overview</div>
+      <div class="nav-item" data-target="decision">When to use what</div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-title">Inside Claude Code</div>
+      <div class="nav-item" data-target="subagents"><span class="dot cli"></span>Subagents</div>
+      <div class="nav-item" data-target="custom-subagents"><span class="dot cli"></span>Custom Subagents</div>
+      <div class="nav-item" data-target="skills"><span class="dot cli"></span>Skills</div>
+      <div class="nav-item" data-target="commands"><span class="dot cli"></span>Slash Commands</div>
+      <div class="nav-item" data-target="plugins"><span class="dot cli"></span>Plugins</div>
+      <div class="nav-item" data-target="hooks"><span class="dot lifec"></span>Hooks</div>
+      <div class="nav-item" data-target="teams"><span class="dot cli"></span>Agent Teams</div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-title">External Integrations</div>
+      <div class="nav-item" data-target="mcp"><span class="dot ext"></span>MCP Servers</div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-title">Programmatic / Hosted</div>
+      <div class="nav-item" data-target="sdk"><span class="dot prog"></span>Agent SDK</div>
+      <div class="nav-item" data-target="managed"><span class="dot prog"></span>Managed Agents</div>
+    </div>
+  </aside>
+
+  <main>
+
+  <!-- ============= OVERVIEW ============= -->
+  <section class="panel active" id="overview">
+    <h2>The Claude Code agent ecosystem</h2>
+    <p class="tagline">Eleven distinct concepts, four loose categories, one terminology mess.</p>
+
+    <p>Claude Code (the CLI) and the broader Claude tooling around it use the word "agent" for several different things. This cheat sheet untangles them.</p>
+
+    <h3>The four categories</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 22%;">Category</th>
+          <th style="width: 38%;">What it means</th>
+          <th>Examples</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge cli">Inside Claude Code</span></td>
+          <td>Things you configure in a <code>.claude/</code> directory and invoke from within a Claude Code session.</td>
+          <td>Subagents, Custom Subagents, Skills, Slash Commands, Plugins, Agent Teams</td>
+        </tr>
+        <tr>
+          <td><span class="badge lifec">Lifecycle hooks</span></td>
+          <td>Automation that fires at specific points in Claude's run loop. Not agents — but configured alongside them.</td>
+          <td>Hooks</td>
+        </tr>
+        <tr>
+          <td><span class="badge ext">External integrations</span></td>
+          <td>Protocol for connecting external systems (databases, APIs, services) to any Claude agent.</td>
+          <td>MCP Servers</td>
+        </tr>
+        <tr>
+          <td><span class="badge prog">Programmatic / Hosted</span></td>
+          <td>Building agents in your own code or having Anthropic host them for you.</td>
+          <td>Agent SDK, Managed Agents</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>The big-picture comparison</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Concept</th>
+          <th>Where it lives</th>
+          <th>Who invokes it</th>
+          <th>Has its own context?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Subagent</strong></td><td>Tool inside Claude</td><td>Claude (or you, by name)</td><td>Yes — fresh window</td></tr>
+        <tr><td><strong>Custom Subagent</strong></td><td><code>.claude/agents/</code></td><td>Claude (auto by description) or <code>/agent-name</code></td><td>Yes</td></tr>
+        <tr><td><strong>Skill</strong></td><td><code>.claude/skills/</code></td><td>Claude (auto) or <code>/skill-name</code></td><td>No — adds to current context</td></tr>
+        <tr><td><strong>Slash Command</strong></td><td><code>.claude/commands/</code> (legacy) or skills</td><td>You (manually with <code>/</code>)</td><td>No</td></tr>
+        <tr><td><strong>Plugin</strong></td><td>Plugin dirs / marketplaces</td><td>Bundles other things; auto-discovered when installed</td><td>N/A</td></tr>
+        <tr><td><strong>Hook</strong></td><td><code>settings.json</code> or scoped</td><td>The runtime, on lifecycle events</td><td>N/A</td></tr>
+        <tr><td><strong>MCP Server</strong></td><td>Separate process</td><td>Claude calls its tools</td><td>Lives in its own process</td></tr>
+        <tr><td><strong>Agent SDK</strong></td><td>Library in your code</td><td>You, programmatically</td><td>Per <code>query()</code> call</td></tr>
+        <tr><td><strong>Managed Agent</strong></td><td>Anthropic-hosted</td><td>You, via REST API</td><td>Per session</td></tr>
+        <tr><td><strong>Agent Team</strong></td><td>Inside Claude (experimental)</td><td>Lead spawns teammates</td><td>Yes — each teammate independent</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <strong>The key mental model:</strong> <em>Subagents</em> and <em>agent teams</em> spawn whole new Claude instances with their own context. <em>Skills</em> and <em>slash commands</em> just inject text/instructions into the current Claude. <em>Plugins</em> and <em>hooks</em> are infrastructure. <em>MCP</em> is a wire protocol. <em>Agent SDK</em> and <em>Managed Agents</em> are entirely separate ways to build agents (not inside the Claude Code CLI at all).
+    </div>
+  </section>
+
+  <!-- ============= DECISION GUIDE ============= -->
+  <section class="panel" id="decision">
+    <h2>When to use what</h2>
+    <p class="tagline">Pick the right tool for the job.</p>
+
+    <h3>Decisions by goal</h3>
+    <div class="decision-grid">
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Delegate a research task without polluting context</div>
+        <p>→ Use the <strong>Agent</strong> tool with the <code>Explore</code> subagent type. Results return as a summary; raw output stays out of your main window.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Reuse the same delegation many times</div>
+        <p>→ Define a <strong>Custom Subagent</strong> in <code>.claude/agents/</code>. Set its description so Claude auto-picks it.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Apply consistent guidelines whenever Claude does X</div>
+        <p>→ Write a <strong>Skill</strong>. Its description tells Claude when to load it; the body becomes part of the conversation.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Trigger a workflow on demand by typing a name</div>
+        <p>→ A <strong>Skill</strong> (modern way) or a <strong>Slash Command</strong> (legacy). Both invoked with <code>/name</code>.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Block dangerous actions or audit Claude's behavior</div>
+        <p>→ A <strong>Hook</strong>. Wire <code>PreToolUse</code> to a script that vets each command; block or modify before it runs.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Connect Claude to an external system (DB, Slack, API)</div>
+        <p>→ Run an <strong>MCP server</strong>. It exposes typed tools that Claude can call.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Distribute your config to teammates or the community</div>
+        <p>→ Bundle as a <strong>Plugin</strong> (skills + agents + hooks + MCP, namespaced).</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Embed Claude's agentic loop into your own Python/TS app</div>
+        <p>→ Use the <strong>Agent SDK</strong>. It's the same engine Claude Code runs on, exposed as a library.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Run long-lived agents in production without managing infra</div>
+        <p>→ Use <strong>Managed Agents</strong> (beta). REST API, Anthropic-hosted sandbox, durable sessions.</p>
+      </div>
+      <div class="decision-card">
+        <div class="label">If you want to…</div>
+        <div class="target">Investigate competing hypotheses in parallel with peer-to-peer messaging</div>
+        <p>→ <strong>Agent Teams</strong> (experimental). Multiple Claude instances claim from a shared task list and message each other.</p>
+      </div>
+    </div>
+
+    <h3>The "container" mental hierarchy</h3>
+    <pre><code><span class="c"># How they nest</span>
+Plugin
+ ├─ skills/         <span class="c"># bundled skills</span>
+ ├─ agents/         <span class="c"># bundled custom subagents</span>
+ ├─ hooks/          <span class="c"># bundled lifecycle hooks</span>
+ └─ .mcp.json       <span class="c"># bundled MCP server configs</span>
+
+Claude Code session
+ ├─ main agent  ────────  <span class="c"># the conversation you're in</span>
+ │   ├─ Skill loads        <span class="c"># adds instructions to THIS context</span>
+ │   ├─ Slash commands     <span class="c"># manual triggers</span>
+ │   ├─ MCP tool calls     <span class="c"># external system access</span>
+ │   └─ Hooks fire         <span class="c"># on tool use, lifecycle events</span>
+ │
+ ├─ Subagent (spawned) ──  <span class="c"># OWN context window</span>
+ │   └─ Returns summary
+ │
+ └─ Agent Team teammates ─ <span class="c"># N independent contexts, peer-to-peer</span></code></pre>
+  </section>
+
+  <!-- ============= SUBAGENTS ============= -->
+  <section class="panel" id="subagents">
+    <h2>Subagents <span class="badge cli">Inside Claude Code</span></h2>
+    <p class="tagline">Spawn a fresh Claude with its own context to handle a focused task; get a summary back.</p>
+
+    <h3>What they are</h3>
+    <p>Subagents are spawned via the <code>Agent</code> tool from within a Claude Code session. Each one runs in its own context window; raw output never reaches your main conversation. You get back whatever the subagent decides to return.</p>
+
+    <h3>Key facts</h3>
+    <div class="kv">
+      <div class="k-name">Invoked via</div><div class="k-val"><code>Agent</code> tool with a <code>subagent_type</code> parameter</div>
+      <div class="k-name">Context</div><div class="k-val">Isolated per invocation; nothing inherits from the main session prompt</div>
+      <div class="k-name">Foreground</div><div class="k-val">Default. Main conversation waits for results.</div>
+      <div class="k-name">Background</div><div class="k-val">Optional (<code>run_in_background: true</code>). You're notified when it completes.</div>
+      <div class="k-name">Built-in types</div><div class="k-val"><code>general-purpose</code>, <code>Explore</code>, <code>Plan</code>, plus type-specific (e.g. <code>code-reviewer</code>, <code>statusline-setup</code>)</div>
+      <div class="k-name">Tool access</div><div class="k-val">Defined per type (e.g. <code>Explore</code> is read-only; can't edit/write)</div>
+    </div>
+
+    <h3>The built-in types</h3>
+    <table>
+      <thead><tr><th>Type</th><th>Purpose</th><th>Tools</th></tr></thead>
+      <tbody>
+        <tr><td><code>general-purpose</code></td><td>Multi-step tasks; wide tool access</td><td>All tools</td></tr>
+        <tr><td><code>Explore</code></td><td>Codebase exploration / research</td><td>Read-only (no Edit/Write/NotebookEdit)</td></tr>
+        <tr><td><code>Plan</code></td><td>Designing implementation plans</td><td>Read-only</td></tr>
+        <tr><td><code>code-reviewer</code></td><td>Code review for security/quality</td><td>Read-only + diff inspection</td></tr>
+      </tbody>
+    </table>
+    <p style="font-size: 12px; color: var(--text-dim);">Other built-ins exist depending on installed plugins (e.g. <code>type-schema-validator</code>, <code>statusline-setup</code>).</p>
+
+    <h3>Invocation example (what Claude calls internally)</h3>
+    <pre><code>Agent({
+  description: <span class="s">"Branch ship-readiness audit"</span>,
+  subagent_type: <span class="s">"general-purpose"</span>,
+  prompt: <span class="s">"Audit what's left before this branch ships..."</span>,
+  run_in_background: <span class="k">false</span>
+})</code></pre>
+
+    <div class="howto">
+      <div class="howto-title">How to actually trigger one</div>
+      <p>You don't call the <code>Agent</code> tool yourself. There is <strong>no <code>/agent</code> slash command for the user</strong>. You just describe what you want in plain English; Claude decides whether to spawn a subagent based on the task and the available subagents' descriptions.</p>
+      <ol>
+        <li>Type a request that's broad enough to warrant delegation:
+          <pre><code><span class="c"># Implicit — let Claude decide</span>
+Investigate why the login test is failing.
+
+<span class="c"># Explicit — nudge Claude</span>
+Use a subagent to keep this out of my main context: figure out
+which files reference the deprecated <span class="s">authV1</span> module.</code></pre>
+        </li>
+        <li>You'll see Claude make an <code>Agent</code> tool call with a description and prompt.</li>
+        <li>The subagent runs in the background; only its summary returns to your conversation.</li>
+      </ol>
+    </div>
+
+    <h3>When to use</h3>
+    <ul>
+      <li>Survey questions across many files where the raw output would flood context</li>
+      <li>Independent investigations you want to parallelize (run several at once in one message)</li>
+      <li>Second-opinion reviews — the subagent doesn't see your reasoning, so it's truly independent</li>
+      <li>Long-running searches or audits where you only care about the conclusion</li>
+    </ul>
+
+    <h3>Foreground vs background</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h4>Foreground</h4>
+        <p>You wait. Use when the subagent's findings inform your next decision. Default.</p>
+      </div>
+      <div class="card">
+        <h4>Background</h4>
+        <p>You continue working. Use when you have genuinely independent work to do; you're notified on completion.</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>Briefing matters:</strong> Subagents start with no context from your conversation. Terse one-liners produce shallow results. Brief them like a smart colleague who just walked into the room — what you've tried, what to check, what form the answer should take.
+    </div>
+  </section>
+
+  <!-- ============= CUSTOM SUBAGENTS ============= -->
+  <section class="panel" id="custom-subagents">
+    <h2>Custom Subagents <span class="badge cli">Inside Claude Code</span></h2>
+    <p class="tagline">Reusable subagent definitions. Write once, invoke by name forever.</p>
+
+    <h3>Where they live</h3>
+    <div class="kv">
+      <div class="k-name">User-wide</div><div class="k-val"><code>~/.claude/agents/&lt;agent-name&gt;/AGENT.md</code></div>
+      <div class="k-name">Project</div><div class="k-val"><code>.claude/agents/&lt;agent-name&gt;/AGENT.md</code></div>
+      <div class="k-name">Precedence</div><div class="k-val">Project &gt; user (project wins)</div>
+    </div>
+
+    <h3>File structure</h3>
+    <pre><code>.claude/agents/code-reviewer/
+├── AGENT.md          <span class="c"># required: frontmatter + system prompt</span>
+├── templates/        <span class="c"># optional: report templates</span>
+└── examples/         <span class="c"># optional: example outputs</span></code></pre>
+
+    <h3>Frontmatter format</h3>
+    <pre><code><span class="c">---</span>
+<span class="y">description:</span> <span class="s">Security-focused code reviewer</span>
+<span class="y">model:</span> <span class="s">claude-opus-4.7</span>          <span class="c"># or sonnet, haiku, etc.</span>
+<span class="y">tools:</span> <span class="s">[Read, Glob, Grep]</span>     <span class="c"># restrict tool access</span>
+<span class="y">mcpServers:</span>
+  <span class="y">aws:</span>
+    <span class="y">command:</span> <span class="s">npx</span>
+    <span class="y">args:</span> <span class="s">["@anthropic-ai/aws-mcp"]</span>
+<span class="y">skills:</span> <span class="s">[code-review-checklist]</span>  <span class="c"># preload skills</span>
+<span class="c">---</span>
+
+You are a security expert. When reviewing code:
+1. Focus on auth, authorization, input validation, crypto
+2. Flag vulnerabilities with severity ratings
+3. Suggest secure alternatives</code></pre>
+
+    <h3>How Claude finds them</h3>
+    <p>Claude reads agent <code>description</code> fields and chooses one when a task matches. You can also force a specific agent by name in the <code>subagent_type</code> parameter when invoking the <code>Agent</code> tool.</p>
+
+    <div class="howto">
+      <div class="howto-title">How to actually create one</div>
+      <ol>
+        <li>Make the directory and file:
+          <pre><code>mkdir -p .claude/agents/security-reviewer
+$EDITOR .claude/agents/security-reviewer/AGENT.md</code></pre>
+        </li>
+        <li>Paste the frontmatter + system prompt (see above). The <code>description</code> is what Claude matches against — make it specific.</li>
+        <li><strong>Hot reload works</strong> — no restart needed for edits to existing agents. Brand-new <code>.claude/agents/</code> directories may need a restart so Claude Code starts watching.</li>
+        <li>Verify Claude sees it. In your session, ask:
+          <pre><code>What subagents are available?</code></pre>
+        </li>
+        <li>Trigger it by describing the task — Claude routes to the matching agent. You can also force it: <em>"Use the security-reviewer agent on auth.py"</em>.</li>
+      </ol>
+    </div>
+
+    <h3>Why custom over built-in?</h3>
+    <ul>
+      <li>Codify a recurring task (PR review, security audit, schema validation)</li>
+      <li>Restrict tools (e.g. read-only investigators that can't accidentally edit)</li>
+      <li>Pre-attach MCP servers (every invocation gets DB access, no re-config)</li>
+      <li>Pre-load skills so the agent always has its checklist</li>
+    </ul>
+  </section>
+
+  <!-- ============= SKILLS ============= -->
+  <section class="panel" id="skills">
+    <h2>Skills <span class="badge cli">Inside Claude Code</span></h2>
+    <p class="tagline">Reusable instructions that load into the current conversation, not a new one.</p>
+
+    <h3>The crucial distinction from subagents</h3>
+    <div class="callout">
+      A <strong>skill</strong> adds instructions to the current Claude. A <strong>subagent</strong> spawns a new Claude. If you want context isolation, use a subagent. If you want Claude to <em>remember</em> something for the rest of this session, use a skill.
+    </div>
+
+    <h3>Where they live</h3>
+    <div class="kv">
+      <div class="k-name">User</div><div class="k-val"><code>~/.claude/skills/&lt;name&gt;/SKILL.md</code></div>
+      <div class="k-name">Project</div><div class="k-val"><code>.claude/skills/&lt;name&gt;/SKILL.md</code></div>
+      <div class="k-name">Plugin</div><div class="k-val"><code>&lt;plugin&gt;/skills/&lt;name&gt;/SKILL.md</code></div>
+      <div class="k-name">Precedence</div><div class="k-val">Enterprise &gt; Personal &gt; Project &gt; Plugin</div>
+    </div>
+
+    <h3>File structure</h3>
+    <pre><code>my-skill/
+├── SKILL.md           <span class="c"># required</span>
+├── reference.md       <span class="c"># optional supporting docs</span>
+├── examples.md        <span class="c"># optional examples</span>
+└── scripts/
+    └── helper.py      <span class="c"># scripts the skill can run</span></code></pre>
+
+    <h3>Frontmatter</h3>
+    <pre><code><span class="c">---</span>
+<span class="y">name:</span> <span class="s">code-review-checklist</span>
+<span class="y">description:</span> <span class="s">Apply this checklist when reviewing code changes</span>
+<span class="y">disable-model-invocation:</span> <span class="s">false</span>   <span class="c"># auto-load on description match</span>
+<span class="y">user-invocable:</span> <span class="s">true</span>             <span class="c"># can the user type /name?</span>
+<span class="y">allowed-tools:</span> <span class="s">[Bash, Grep, Read]</span>  <span class="c"># pre-approve tools</span>
+<span class="y">context:</span> <span class="s">fork</span>                    <span class="c"># run in isolated subagent</span>
+<span class="y">agent:</span> <span class="s">Explore</span>                    <span class="c"># which subagent type, if forking</span>
+<span class="c">---</span>
+
+When reviewing code, check:
+1. Are inputs validated?
+2. Are error cases handled?
+3. ...</code></pre>
+
+    <h3>Lifecycle in the session</h3>
+    <ul>
+      <li>Once invoked, the rendered skill content stays in context for the rest of the session</li>
+      <li>After auto-compaction, the first 5,000 tokens of each invoked skill are re-attached</li>
+      <li>All invoked skills share a 25,000-token combined budget post-compaction</li>
+    </ul>
+
+    <div class="howto">
+      <div class="howto-title">How to actually create one</div>
+      <ol>
+        <li>Make the directory + file:
+          <pre><code>mkdir -p ~/.claude/skills/audit-report
+$EDITOR ~/.claude/skills/audit-report/SKILL.md</code></pre>
+        </li>
+        <li>Add YAML frontmatter (at minimum <code>description</code>) and instruction body.</li>
+        <li><strong>Hot reload works</strong> within the session — adding/editing/removing a skill takes effect immediately.</li>
+        <li>Verify it's loaded — type <code>/</code> in Claude Code to see the slash menu; your skill should appear as <code>/audit-report</code>. Or ask Claude: <em>"What skills are available?"</em></li>
+        <li>Invoke it manually with <code>/audit-report</code>, or let Claude auto-invoke based on the description.</li>
+      </ol>
+    </div>
+
+    <h3>Dynamic content via embedded shell</h3>
+    <p>Skills can run shell commands at invocation time and embed the output:</p>
+    <pre><code>## Current state
+!`git status`
+
+## Your task
+Update these files...</code></pre>
+
+    <h3>Skill vs slash command vs subagent</h3>
+    <table>
+      <thead><tr><th>Aspect</th><th>Skill</th><th>Slash Command</th><th>Subagent</th></tr></thead>
+      <tbody>
+        <tr><td>Context</td><td>Stays in main session</td><td>Stays in main session</td><td>Isolated</td></tr>
+        <tr><td>Auto-invoke</td><td>Yes (via description)</td><td>No</td><td>Yes (via description)</td></tr>
+        <tr><td>Manual invoke</td><td><code>/name</code></td><td><code>/name</code></td><td>Tool call</td></tr>
+        <tr><td>Best for</td><td>Reusable knowledge</td><td>Quick triggers</td><td>Delegating focused work</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ============= SLASH COMMANDS ============= -->
+  <section class="panel" id="commands">
+    <h2>Slash Commands <span class="badge cli">Inside Claude Code</span></h2>
+    <p class="tagline">User-typed triggers starting with <code>/</code>. Increasingly just a synonym for "skill".</p>
+
+    <h3>Three flavors</h3>
+    <table>
+      <thead><tr><th>Type</th><th>Where defined</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Built-in</strong></td><td>Claude Code itself</td><td><code>/help</code>, <code>/model</code>, <code>/compact</code>, <code>/permissions</code>, <code>/agents</code></td></tr>
+        <tr><td><strong>Custom (legacy)</strong></td><td><code>.claude/commands/&lt;name&gt;.md</code></td><td>Plain markdown file with the prompt</td></tr>
+        <tr><td><strong>Custom (modern)</strong></td><td><code>.claude/skills/&lt;name&gt;/SKILL.md</code></td><td>Same mechanism as skills</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Modern guidance</h3>
+    <p>Skills are the superset. Anything you'd put in a <code>.claude/commands/</code> markdown file works just as well as a skill — and skills add features (auto-invocation, allowed-tools, fork-context, etc.). New custom commands should be skills.</p>
+
+    <h3>Invocation</h3>
+    <pre><code>/help                       <span class="c"># built-in</span>
+/my-skill                   <span class="c"># skill / legacy command (project or user scope)</span>
+/my-plugin:my-skill         <span class="c"># skill from a plugin (namespaced)</span>
+/my-skill arg1 arg2         <span class="c"># with arguments</span></code></pre>
+
+    <div class="howto">
+      <div class="howto-title">How to actually create one (legacy markdown style)</div>
+      <ol>
+        <li>Drop a markdown file at <code>.claude/commands/&lt;name&gt;.md</code>. The body is the prompt Claude will receive when you type <code>/&lt;name&gt;</code>.</li>
+        <li>Use <code>$ARGUMENTS</code> to interpolate whatever the user typed after the command name:
+          <pre><code><span class="c">---</span>
+<span class="y">description:</span> <span class="s">Format code files of a given type</span>
+<span class="c">---</span>
+
+Format all <span class="s">$ARGUMENTS</span> files in this project. Run the project's
+formatter, autofix style violations, and report what changed.</code></pre>
+        </li>
+        <li>Invoke as <code>/format-code python</code> — <code>$ARGUMENTS</code> becomes <code>python</code>.</li>
+        <li>Hot reload works; no restart needed.</li>
+      </ol>
+    </div>
+
+    <div class="callout">
+      <strong>The thing to know:</strong> When someone says "I'll write a slash command for that," they almost always mean "I'll write a skill." The two converged.
+    </div>
+  </section>
+
+  <!-- ============= PLUGINS ============= -->
+  <section class="panel" id="plugins">
+    <h2>Plugins <span class="badge cli">Inside Claude Code</span></h2>
+    <p class="tagline">Versioned, distributable bundles of skills, agents, hooks, MCP servers.</p>
+
+    <h3>Directory structure</h3>
+    <pre><code>my-plugin/
+├── .claude-plugin/
+│   └── plugin.json        <span class="c"># manifest (name, version, author)</span>
+├── skills/                <span class="c"># bundled skills</span>
+├── agents/                <span class="c"># bundled custom subagents</span>
+├── hooks/
+│   └── hooks.json         <span class="c"># bundled hooks</span>
+├── .mcp.json              <span class="c"># bundled MCP server configs</span>
+├── .lsp.json              <span class="c"># LSP server configs</span>
+└── settings.json          <span class="c"># default settings when enabled</span></code></pre>
+
+    <h3>Manifest example</h3>
+    <pre><code>{
+  <span class="y">"name"</span>: <span class="s">"security-reviewer"</span>,
+  <span class="y">"description"</span>: <span class="s">"Security audit toolkit"</span>,
+  <span class="y">"version"</span>: <span class="s">"1.0.0"</span>,
+  <span class="y">"author"</span>: { <span class="y">"name"</span>: <span class="s">"Your Name"</span> }
+}</code></pre>
+
+    <h3>Key facts</h3>
+    <ul>
+      <li><strong>Namespacing</strong> — skills are invoked as <code>/plugin-name:skill-name</code> (avoids collisions)</li>
+      <li><strong>Local testing</strong> — <code>claude --plugin-dir ./my-plugin</code></li>
+      <li><strong>Reload</strong> — <code>/reload-plugins</code> picks up changes without restart</li>
+      <li><strong>Distribution</strong> — via marketplace, git, or local <code>--plugin-dir</code></li>
+      <li><strong>Precedence</strong> — when a plugin and standalone config define the same skill, plugin wins for that session</li>
+    </ul>
+
+    <h3>Plugin vs standalone</h3>
+    <table>
+      <thead><tr><th>Aspect</th><th>Standalone <code>.claude/</code></th><th>Plugin</th></tr></thead>
+      <tbody>
+        <tr><td>Scope</td><td>Single project / user</td><td>Distributable</td></tr>
+        <tr><td>Naming</td><td><code>/skill-name</code></td><td><code>/plugin-name:skill-name</code></td></tr>
+        <tr><td>Distribution</td><td>Manual copy</td><td>Marketplace install</td></tr>
+        <tr><td>Versioning</td><td>Git history</td><td>Explicit <code>version</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="howto">
+      <div class="howto-title">How to actually use plugins (the real commands)</div>
+      <pre><code><span class="c"># Browse and install interactively</span>
+/plugin
+
+<span class="c"># Add a marketplace</span>
+/plugin marketplace add anthropics/claude-code
+/plugin marketplace add https://gitlab.com/company/plugins.git
+/plugin marketplace add ./my-marketplace            <span class="c"># local path</span>
+
+<span class="c"># Install / uninstall / toggle</span>
+/plugin install plugin-name@marketplace-name
+/plugin disable plugin-name@marketplace-name
+/plugin enable  plugin-name@marketplace-name
+/plugin uninstall plugin-name@marketplace-name
+
+<span class="c"># Marketplace management</span>
+/plugin marketplace list
+/plugin marketplace update marketplace-name
+/plugin marketplace remove marketplace-name
+
+<span class="c"># Reload after edits without restarting Claude Code</span>
+/reload-plugins</code></pre>
+      <p style="margin-top:8px;font-size:12px;color:var(--text-dim);">The official marketplace <code>claude-plugins-official</code> is auto-available. Browse listings at <code>claude.com/plugins</code>.</p>
+    </div>
+  </section>
+
+  <!-- ============= HOOKS ============= -->
+  <section class="panel" id="hooks">
+    <h2>Hooks <span class="badge lifec">Lifecycle</span></h2>
+    <p class="tagline">Automated actions that fire at specific points in Claude's run loop.</p>
+
+    <h3>Not an agent — but lives in the same ecosystem</h3>
+    <p>Hooks are the policy / automation layer. They run as part of the runtime, not as Claude. Use them to validate, block, log, or redirect what Claude is about to do.</p>
+
+    <h3>Hook types</h3>
+    <table>
+      <thead><tr><th>Type</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>command</code></td><td>Runs a shell script; receives JSON on stdin; exit code or output controls flow</td></tr>
+        <tr><td><code>http</code></td><td>POSTs JSON to a webhook</td></tr>
+        <tr><td><code>mcp_tool</code></td><td>Calls a tool exposed by an MCP server</td></tr>
+        <tr><td><code>prompt</code></td><td>Evaluates a prompt with Claude (LLM-judging-LLM)</td></tr>
+        <tr><td><code>agent</code></td><td>Spawns a subagent to make the decision</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Lifecycle events you can hook</h3>
+    <table>
+      <thead><tr><th>Group</th><th>Events</th></tr></thead>
+      <tbody>
+        <tr><td>Session</td><td><code>SessionStart</code>, <code>SessionEnd</code></td></tr>
+        <tr><td>Turn</td><td><code>UserPromptSubmit</code>, <code>Stop</code>, <code>StopFailure</code></td></tr>
+        <tr><td>Tool</td><td><code>PreToolUse</code>, <code>PostToolUse</code></td></tr>
+        <tr><td>Permissions</td><td><code>PermissionRequest</code></td></tr>
+        <tr><td>Subagents</td><td><code>SubagentStart</code>, <code>SubagentStop</code></td></tr>
+        <tr><td>Agent teams</td><td><code>TeammateIdle</code>, <code>TaskCreated</code>, <code>TaskCompleted</code></td></tr>
+        <tr><td>Memory</td><td><code>BeforeMemoryLoad</code>, <code>AfterMemoryLoad</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Example: block destructive bash commands</h3>
+    <pre><code>{
+  <span class="y">"hooks"</span>: {
+    <span class="y">"PreToolUse"</span>: [{
+      <span class="y">"matcher"</span>: <span class="s">"Bash(rm *)"</span>,
+      <span class="y">"hooks"</span>: [{
+        <span class="y">"type"</span>: <span class="s">"command"</span>,
+        <span class="y">"command"</span>: <span class="s">"./.claude/hooks/block-rm.sh"</span>
+      }]
+    }]
+  }
+}</code></pre>
+
+    <h3>Where hooks can be defined</h3>
+    <ul>
+      <li><code>~/.claude/settings.json</code> — user-wide</li>
+      <li><code>.claude/settings.json</code> — project (committed)</li>
+      <li><code>.claude/settings.local.json</code> — project (uncommitted)</li>
+      <li>In agent frontmatter — scoped to that agent</li>
+      <li>In skill frontmatter — fires when that skill is active</li>
+      <li><code>plugin/hooks/hooks.json</code> — bundled with a plugin</li>
+    </ul>
+
+    <h3>Common uses</h3>
+    <ul>
+      <li>Block <code>rm -rf</code> patterns globally</li>
+      <li>Auto-format files after edits (<code>PostToolUse</code> on Edit/Write)</li>
+      <li>Log all bash commands for audit</li>
+      <li>Inject project context on <code>SessionStart</code></li>
+      <li>Notify Slack when a long task completes (<code>Stop</code>)</li>
+    </ul>
+
+    <div class="howto">
+      <div class="howto-title">End-to-end: log every Bash command</div>
+      <ol>
+        <li>Edit <code>.claude/settings.json</code> (or <code>~/.claude/settings.json</code> for user-wide):
+          <pre><code>{
+  <span class="y">"hooks"</span>: {
+    <span class="y">"PreToolUse"</span>: [{
+      <span class="y">"matcher"</span>: <span class="s">"Bash"</span>,
+      <span class="y">"hooks"</span>: [{
+        <span class="y">"type"</span>: <span class="s">"command"</span>,
+        <span class="y">"command"</span>: <span class="s">"echo \"[$(date)] $ARGUMENTS\" &gt;&gt; ~/.claude/bash-log.txt"</span>
+      }]
+    }]
+  }
+}</code></pre>
+        </li>
+        <li>Hot reload: changes take effect at the start of the next turn — no restart.</li>
+        <li>Trigger any Bash call inside Claude Code (<code>ls</code>, <code>git status</code>, etc.).</li>
+        <li>Verify it fired:
+          <pre><code>tail ~/.claude/bash-log.txt</code></pre>
+        </li>
+      </ol>
+      <p style="margin-top:6px;font-size:12px;color:var(--text-dim);">Variables available inside hook commands: <code>$CLAUDE_PROJECT_DIR</code>, <code>$ARGUMENTS</code>, <code>$CLAUDE_PLUGIN_ROOT</code>.</p>
+    </div>
+  </section>
+
+  <!-- ============= TEAMS ============= -->
+  <section class="panel" id="teams">
+    <h2>Agent Teams <span class="badge cli">Inside Claude Code</span> <span class="badge exp">Experimental</span></h2>
+    <p class="tagline">Multiple Claude instances working in parallel, with peer-to-peer messaging and shared task lists.</p>
+
+    <h3>How it differs from subagents</h3>
+    <table>
+      <thead><tr><th></th><th>Subagents</th><th>Agent Teams</th></tr></thead>
+      <tbody>
+        <tr><td>Structure</td><td>Hub-and-spoke (all report to main)</td><td>Peer + lead</td></tr>
+        <tr><td>Communication</td><td>Results return to caller only</td><td>Direct messaging between teammates</td></tr>
+        <tr><td>Coordination</td><td>Lead manages every dispatch</td><td>Shared task list; teammates self-claim</td></tr>
+        <tr><td>Token cost</td><td>Lower — results summarized</td><td>~1× per teammate (linear scaling)</td></tr>
+        <tr><td>Best for</td><td>Delegating bounded work</td><td>Open-ended parallel investigation</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Architecture</h3>
+    <pre><code>Lead (your main session)
+ ├── Teammate 1 (independent Claude session)
+ ├── Teammate 2 (independent Claude session)
+ └── Teammate 3 (independent Claude session)
+
+All share:
+ - A shared task list (claim work yourself)
+ - A mailbox (message any teammate by name)
+ - Project context (CLAUDE.md, MCP servers, skills)</code></pre>
+
+    <h3>Display modes</h3>
+    <ul>
+      <li><strong>In-process</strong> — all teammates run in your single terminal; cycle between them with <code>Shift+Down</code> and type to message the active one</li>
+      <li><strong>Split-pane</strong> — each teammate gets its own tmux or iTerm2 pane, all visible at once; click a pane to interact</li>
+    </ul>
+
+    <h3>When to use</h3>
+    <ul>
+      <li>Investigating a bug with several plausible root causes (one teammate per hypothesis)</li>
+      <li>PR review where you want simultaneous security / performance / test reviewers</li>
+      <li>Parallel feature development across modules</li>
+    </ul>
+
+    <div class="howto">
+      <div class="howto-title">Step 1 — Enable the feature</div>
+      <p>Agent Teams is experimental and off by default. Requires Claude Code v2.1.32 or later.</p>
+      <pre><code><span class="c"># In your shell</span>
+export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+claude
+
+<span class="c"># Or persist via .claude/settings.json</span>
+{
+  <span class="y">"env"</span>: {
+    <span class="y">"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"</span>: <span class="s">"1"</span>
+  }
+}
+
+<span class="c"># Optional: set default display mode</span>
+{
+  <span class="y">"teammateMode"</span>: <span class="s">"in-process"</span>      <span class="c"># or "tmux"</span>
+}
+
+<span class="c"># Or pick mode at launch</span>
+claude --teammate-mode in-process
+claude --teammate-mode tmux</code></pre>
+    </div>
+
+    <div class="howto">
+      <div class="howto-title">Step 2 — Start a team (just ask the lead)</div>
+      <p>You don't run a slash command. You ask Claude in plain English. The lead (your main session) creates the teammates and sets up the shared task list.</p>
+      <pre><code><span class="c"># What you type:</span>
+Create an agent team to investigate why user sessions expire after one
+message. Spawn three teammates testing competing hypotheses:
+
+  - Frontend: WebSocket / token refresh issue
+  - Backend:  Token validation failure
+  - Database: Session persistence bug
+
+Have them investigate independently, then come back and debate findings.</code></pre>
+    </div>
+
+    <div class="howto">
+      <div class="howto-title">Step 3 — Direct teammates and watch them work</div>
+      <p><strong>Two ways to interact:</strong></p>
+      <ol>
+        <li><strong>Through the lead (most common)</strong> — you talk to the lead, the lead routes work:
+          <pre><code>Ask the database teammate to dump the session table schema and the
+last 10 expirations. Then have the backend teammate cross-reference
+those timestamps with the auth log.</code></pre>
+        </li>
+        <li><strong>Direct messaging (in-process mode)</strong>:
+          <pre><code>Shift+Down   <span class="c"># cycles to next teammate</span>
+              <span class="c"># now you're talking directly to that teammate</span>
+&lt;type your message&gt;
+Shift+Down   <span class="c"># cycles to the next one</span>
+&lt;...etc, eventually back to lead&gt;
+Ctrl+T       <span class="c"># toggle the shared task list view</span></code></pre>
+        </li>
+      </ol>
+      <p>In <strong>split-pane mode</strong>, each teammate has its own visible pane — click into the pane to interact directly.</p>
+    </div>
+
+    <div class="howto">
+      <div class="howto-title">Step 4 — How teammates coordinate among themselves</div>
+      <ul style="margin: 0;">
+        <li><strong>Shared task list</strong> — the lead creates tasks; teammates claim and complete them. View with <code>Ctrl+T</code>.</li>
+        <li><strong>Mailbox</strong> — teammates can message each other by name. Triggered when you (or the lead) ask one teammate to "ask Backend to confirm…" or "have Frontend send their findings to Database."</li>
+        <li><strong>Shared project context</strong> — every teammate inherits the same CLAUDE.md, MCP servers, custom agents, and skills from your project.</li>
+      </ul>
+    </div>
+
+    <div class="howto">
+      <div class="howto-title">Step 5 — Wrap up</div>
+      <pre><code><span class="c"># Tell the lead:</span>
+Have the team summarize their findings, then shut down the team.</code></pre>
+      <p>The lead synthesizes results and gracefully terminates the teammates.</p>
+    </div>
+
+    <h3>Status and limits</h3>
+    <div class="callout warn">
+      <strong>Experimental.</strong> Known issues:
+      <ul style="margin-top: 6px;">
+        <li>Session resumption (<code>/resume</code>) doesn't reliably restore in-process teammates</li>
+        <li>Task status can lag — teammates sometimes forget to mark tasks complete</li>
+        <li>Shutdown can be slow</li>
+        <li>One team per session; no nested teams</li>
+        <li>Split-pane mode requires tmux or iTerm2</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============= MCP ============= -->
+  <section class="panel" id="mcp">
+    <h2>MCP Servers <span class="badge ext">External Integrations</span></h2>
+    <p class="tagline">Open protocol for connecting AI to external systems. "USB-C for AI."</p>
+
+    <h3>What it is</h3>
+    <p>Model Context Protocol is a wire protocol. An MCP server is a separate process that exposes typed tools (and optionally resources, prompts) over the protocol. Claude calls those tools; the server does the actual work in its own context.</p>
+
+    <h3>How it relates to everything else</h3>
+    <table>
+      <thead><tr><th>Subagent</th><th>MCP Server</th></tr></thead>
+      <tbody>
+        <tr><td>A parallel Claude</td><td>An external system Claude can call</td></tr>
+        <tr><td>Claude code, Claude reasoning</td><td>Your code (Postgres, Slack, Figma…)</td></tr>
+        <tr><td>Returns text</td><td>Returns typed tool results</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Configuration in Claude Code</h3>
+    <pre><code><span class="c">// .mcp.json or settings.json</span>
+{
+  <span class="y">"mcpServers"</span>: {
+    <span class="y">"postgres"</span>: {
+      <span class="y">"command"</span>: <span class="s">"npx"</span>,
+      <span class="y">"args"</span>: <span class="s">["@anthropic-ai/postgres-mcp"]</span>
+    }
+  }
+}</code></pre>
+
+    <h3>Configuration in Agent SDK</h3>
+    <pre><code><span class="k">async for</span> message <span class="k">in</span> query(
+    prompt=<span class="s">"Query the users table for inactive accounts"</span>,
+    options=ClaudeAgentOptions(
+        mcp_servers={
+            <span class="s">"postgres"</span>: {
+                <span class="s">"command"</span>: <span class="s">"npx"</span>,
+                <span class="s">"args"</span>: [<span class="s">"@anthropic-ai/postgres-mcp"</span>]
+            }
+        }
+    )
+):
+    <span class="k">print</span>(message)</code></pre>
+
+    <h3>Where MCP servers run</h3>
+    <p>The server runs as a separate process on your machine (or somewhere reachable). Claude communicates with it over stdio or HTTP. The server has whatever access its own credentials grant it (DB connection, API keys, etc.).</p>
+
+    <h3>Where to find them</h3>
+    <ul>
+      <li>Anthropic publishes a few official servers (Postgres, Filesystem, Slack, etc.)</li>
+      <li>Community servers: see the MCP registry / GitHub topic <code>mcp-server</code></li>
+      <li>Roll your own: SDKs available in TypeScript and Python</li>
+    </ul>
+
+    <div class="callout">
+      <strong>Tools appear in <code>PreToolUse</code> hooks like any other tool.</strong> You can audit, block, or transform MCP tool calls the same way you'd handle native ones.
+    </div>
+
+    <div class="howto">
+      <div class="howto-title">How to actually add a server</div>
+      <p>Use the <code>claude mcp add</code> CLI command. There are three transports — pick the one your server uses.</p>
+      <pre><code><span class="c"># HTTP (most remote services)</span>
+claude mcp add --transport http github https://api.githubcopilot.com/mcp/ \
+  --header <span class="s">"Authorization: Bearer YOUR_TOKEN"</span>
+
+<span class="c"># SSE (older remote services)</span>
+claude mcp add --transport sse asana https://mcp.asana.com/sse
+
+<span class="c"># Stdio (local processes — most community servers)</span>
+claude mcp add --transport stdio postgres \
+  --env DATABASE_URL=postgres://... \
+  -- npx -y @anthropic-ai/postgres-mcp
+
+<span class="c"># Project-shared (commits to .mcp.json)</span>
+claude mcp add --scope project ...
+
+<span class="c"># Manage servers</span>
+claude mcp list
+claude mcp get github
+claude mcp remove github
+
+<span class="c"># Inside Claude Code</span>
+/mcp                    <span class="c"># status, OAuth login, tool list</span></code></pre>
+      <p style="margin-top:6px;font-size:12px;color:var(--text-dim);">Project-scoped servers live in <code>.mcp.json</code> at the repo root and are shared via git. User-scoped servers live in <code>~/.claude.json</code>. Plugin-bundled servers start automatically when their plugin is enabled.</p>
+    </div>
+  </section>
+
+  <!-- ============= SDK ============= -->
+  <section class="panel" id="sdk">
+    <h2>Claude Agent SDK <span class="badge prog">Programmatic</span></h2>
+    <p class="tagline">The Claude Code engine, exposed as a library you import. Build agents into your own apps.</p>
+
+    <h3>What it is</h3>
+    <p>The Agent SDK gives you Claude's autonomous tool-loop, context management, hook system, subagents, and MCP support — but called from your own Python or TypeScript code instead of an interactive terminal.</p>
+
+    <h3>Languages</h3>
+    <pre><code><span class="c"># Python</span>
+pip install claude-agent-sdk
+
+<span class="c"># TypeScript</span>
+npm install @anthropic-ai/claude-agent-sdk</code></pre>
+
+    <h3>Minimal example (Python)</h3>
+    <pre><code><span class="k">import</span> asyncio
+<span class="k">from</span> claude_agent_sdk <span class="k">import</span> query, ClaudeAgentOptions
+
+<span class="k">async def</span> main():
+    <span class="k">async for</span> message <span class="k">in</span> query(
+        prompt=<span class="s">"Find and fix the bug in auth.py"</span>,
+        options=ClaudeAgentOptions(
+            allowed_tools=[<span class="s">"Read"</span>, <span class="s">"Edit"</span>, <span class="s">"Bash"</span>]
+        )
+    ):
+        <span class="k">if</span> hasattr(message, <span class="s">"result"</span>):
+            <span class="k">print</span>(message.result)
+
+asyncio.run(main())</code></pre>
+
+    <h3>Capabilities</h3>
+    <ul>
+      <li><strong>Built-in tools</strong> — Read, Write, Edit, Bash, Glob, Grep, WebSearch, WebFetch, Monitor</li>
+      <li><strong>Custom tools</strong> — register your own Python/TS functions as tools</li>
+      <li><strong>Hooks</strong> — same lifecycle events as Claude Code</li>
+      <li><strong>Subagents</strong> — spawn via <code>AgentDefinition</code></li>
+      <li><strong>MCP servers</strong> — same configuration model</li>
+      <li><strong>Sessions</strong> — persist context, resume later, fork for branching exploration</li>
+      <li><strong>Permissions</strong> — fine-grained tool gating</li>
+      <li><strong>Filesystem config</strong> — picks up <code>.claude/</code> directories (skills, agents, CLAUDE.md)</li>
+    </ul>
+
+    <h3>SDK vs CLI vs Managed Agents</h3>
+    <table>
+      <thead><tr><th></th><th>CLI</th><th>SDK</th><th>Managed Agents</th></tr></thead>
+      <tbody>
+        <tr><td>Interface</td><td>Interactive terminal</td><td>Library</td><td>REST API</td></tr>
+        <tr><td>Runs</td><td>Your machine</td><td>Your process</td><td>Anthropic-hosted container</td></tr>
+        <tr><td>State</td><td>Session files locally</td><td>JSONL on your disk</td><td>Anthropic-hosted event log</td></tr>
+        <tr><td>Best for</td><td>Daily dev work</td><td>Custom apps, CI/CD, automations</td><td>Production, long-running, no ops</td></tr>
+      </tbody>
+    </table>
+
+    <h3>When to use</h3>
+    <ul>
+      <li>You're building a feature into your own product (e.g., an in-app AI assistant)</li>
+      <li>CI/CD pipeline that needs Claude to fix issues, generate code, etc.</li>
+      <li>Data pipeline where Claude transforms or analyzes records</li>
+      <li>Prototype for something you'll eventually deploy as a Managed Agent</li>
+    </ul>
+
+    <div class="howto">
+      <div class="howto-title">How to actually start using it</div>
+      <ol>
+        <li>Get an API key at <code>platform.claude.com</code> and export it:
+          <pre><code>export ANTHROPIC_API_KEY=sk-ant-...</code></pre>
+        </li>
+        <li>Install the package for your language:
+          <pre><code><span class="c"># Python</span>
+pip install claude-agent-sdk
+
+<span class="c"># TypeScript / Node</span>
+npm install @anthropic-ai/claude-agent-sdk</code></pre>
+        </li>
+        <li>Drop in the minimal example above. The SDK reuses your local <code>.claude/</code> directories — skills, custom agents, CLAUDE.md — automatically.</li>
+        <li>Docs: <code>code.claude.com/docs/en/agent-sdk/overview</code></li>
+      </ol>
+      <p style="margin-top:6px;font-size:12px;color:var(--text-dim);">For raw Messages-API access without the agent loop (just Claude responses + tool use you orchestrate yourself), use the regular <code>anthropic</code> SDK instead.</p>
+    </div>
+  </section>
+
+  <!-- ============= MANAGED ============= -->
+  <section class="panel" id="managed">
+    <h2>Managed Agents <span class="badge prog">Programmatic</span> <span class="badge exp">Beta</span></h2>
+    <p class="tagline">Anthropic-hosted agent infrastructure. You define, they run.</p>
+
+    <h3>What it is</h3>
+    <p>A REST API where Anthropic operates the agent runtime, sandbox, and session storage. You describe an agent (model, prompt, tools, MCP servers, skills) and an environment (container template). Anthropic runs sessions of that agent. You stream events and results via server-sent events.</p>
+
+    <h3>Core concepts</h3>
+    <div class="kv">
+      <div class="k-name">Agent</div><div class="k-val">Definition: model, system prompt, tools, MCP servers, skills</div>
+      <div class="k-name">Environment</div><div class="k-val">Container template: pre-installed packages, network config</div>
+      <div class="k-name">Session</div><div class="k-val">A running instance of an agent working on a task</div>
+      <div class="k-name">Events</div><div class="k-val">Messages, tool results, status updates, streamed via SSE</div>
+    </div>
+
+    <h3>Typical flow</h3>
+    <pre><code>1. Create an agent      <span class="c"># POST /agents</span>
+2. Create an environment <span class="c"># POST /environments</span>
+3. Start a session      <span class="c"># POST /sessions</span>
+4. Send user messages   <span class="c"># POST /sessions/{id}/events</span>
+5. Stream the response  <span class="c"># GET  /sessions/{id}/events (SSE)</span>
+6. Steer or interrupt   <span class="c"># anytime, mid-execution</span></code></pre>
+
+    <h3>Why managed instead of SDK?</h3>
+    <table>
+      <thead><tr><th></th><th>Agent SDK</th><th>Managed Agents</th></tr></thead>
+      <tbody>
+        <tr><td>Sandbox</td><td>Your machine</td><td>Anthropic container</td></tr>
+        <tr><td>Session state</td><td>Local JSONL files</td><td>Hosted event log (durable)</td></tr>
+        <tr><td>Long-running tasks</td><td>Your process must stay alive</td><td>Anthropic keeps it alive</td></tr>
+        <tr><td>Scaling</td><td>You operate it</td><td>Anthropic does</td></tr>
+        <tr><td>Best for</td><td>Local prototyping, embedded</td><td>Production, async, hours-long jobs</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Status</h3>
+    <div class="callout warn">
+      <strong>Beta.</strong> Requires the <code>managed-agents-2026-04-01</code> beta header on API calls. API surface may change.
+    </div>
+
+    <div class="howto">
+      <div class="howto-title">How to actually start using it</div>
+      <ol>
+        <li>Beta access is gated. Sign up via <code>platform.claude.com</code> or contact Anthropic. Public docs are limited until GA.</li>
+        <li>Auth uses <code>ANTHROPIC_API_KEY</code> like the rest of the API.</li>
+        <li>Add the beta header to requests:
+          <pre><code>anthropic-beta: managed-agents-2026-04-01</code></pre>
+        </li>
+        <li>The current pattern is: <code>POST /agents</code> → <code>POST /environments</code> → <code>POST /sessions</code> → send events / stream SSE. Exact endpoints are in the beta docs you receive on access.</li>
+      </ol>
+    </div>
+  </section>
+
+  <main>
+  </main>
+
+</main>
+</div>
+
+<script>
+  const items = document.querySelectorAll('.nav-item');
+  const panels = document.querySelectorAll('.panel');
+  items.forEach(item => {
+    item.addEventListener('click', () => {
+      const target = item.dataset.target;
+      items.forEach(i => i.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      item.classList.add('active');
+      const panel = document.getElementById(target);
+      if (panel) {
+        panel.classList.add('active');
+        document.querySelector('main').scrollTop = 0;
+      }
+    });
+  });
+  // Optional: deep link via hash
+  if (location.hash) {
+    const target = location.hash.slice(1);
+    const item = document.querySelector(`.nav-item[data-target="${target}"]`);
+    if (item) item.click();
+  }
+</script>
+</body>
+</html>

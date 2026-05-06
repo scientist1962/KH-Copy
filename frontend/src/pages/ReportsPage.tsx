@@ -70,8 +70,8 @@ export default function ReportsPage() {
         }
     }, [reportView, isAdmin]);
     const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set());
-    const [collapsedSummaries, setCollapsedSummaries] = useState<Set<string>>(new Set());
     const [executiveSummaryCollapsed, setExecutiveSummaryCollapsed] = useState(false);
+    const [highlightsCollapsed, setHighlightsCollapsed] = useState(false);
 
     // Modal state
     const [showAnalytics, setShowAnalytics] = useState(false);
@@ -302,6 +302,7 @@ export default function ReportsPage() {
         setLoadingReportDetails(true);
         setCollapsedCategories(new Set());
         setExecutiveSummaryCollapsed(false);
+        setHighlightsCollapsed(false);
         try {
             const reportDetails = await reportApi.getReportWithArticles(reportId);
             setSelectedReport(reportDetails);
@@ -578,36 +579,6 @@ export default function ReportsPage() {
                                     </button>
                                     {!isCollapsed && (
                                         <div className="bg-white dark:bg-gray-900">
-                                            {selectedReport.enrichments?.category_summaries?.[categoryId] && (
-                                                <div className="border-b border-gray-200 dark:border-gray-700">
-                                                    <button
-                                                        onClick={() => setCollapsedSummaries(prev => {
-                                                            const next = new Set(prev);
-                                                            next.has(categoryId) ? next.delete(categoryId) : next.add(categoryId);
-                                                            return next;
-                                                        })}
-                                                        className="w-full flex items-center gap-1.5 px-4 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
-                                                    >
-                                                        {collapsedSummaries.has(categoryId) ? (
-                                                            <ChevronRightIcon className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500 flex-shrink-0" />
-                                                        ) : (
-                                                            <ChevronDownIcon className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500 flex-shrink-0" />
-                                                        )}
-                                                        <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                                                            Category Summary
-                                                        </span>
-                                                    </button>
-                                                    {!collapsedSummaries.has(categoryId) && (
-                                                        <div className="px-4 pb-3">
-                                                            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 ml-5">
-                                                                <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap leading-relaxed">
-                                                                    {selectedReport.enrichments.category_summaries[categoryId]}
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
                                             <div className="p-4 space-y-3">
                                                 {data.articles.map((article) => {
                                                     // Find the article's index in the full list so navigation works across all articles
@@ -859,12 +830,22 @@ export default function ReportsPage() {
                                         {/* Highlights (new — replaces exec summary as primary) */}
                                         {selectedReport.enrichments?.highlights && selectedReport.enrichments.highlights.length > 0 && (
                                             <div className="border border-orange-200 dark:border-orange-800/40 rounded-lg overflow-hidden">
-                                                <div className="bg-orange-50 dark:bg-orange-900/20 px-4 py-3 border-b border-orange-200 dark:border-orange-800/40">
-                                                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                                                        Highlights
-                                                    </h3>
-                                                </div>
-                                                <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
+                                                <button
+                                                    onClick={() => setHighlightsCollapsed(!highlightsCollapsed)}
+                                                    className="w-full bg-orange-50 dark:bg-orange-900/20 px-4 py-3 border-b border-orange-200 dark:border-orange-800/40 hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors text-left"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        {highlightsCollapsed ? (
+                                                            <ChevronRightIcon className="h-5 w-5 text-orange-500 dark:text-orange-400" />
+                                                        ) : (
+                                                            <ChevronDownIcon className="h-5 w-5 text-orange-500 dark:text-orange-400" />
+                                                        )}
+                                                        <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                                            Highlights
+                                                        </h3>
+                                                    </div>
+                                                </button>
+                                                {!highlightsCollapsed && <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
                                                     {(selectedReport.enrichments.highlights as ReportHighlight[]).map((highlight, idx) => (
                                                         <div
                                                             key={highlight.article_id}
@@ -903,12 +884,12 @@ export default function ReportsPage() {
                                                             </div>
                                                         </div>
                                                     ))}
-                                                </div>
+                                                </div>}
                                             </div>
                                         )}
 
-                                        {/* Executive Summary (collapsible, secondary to highlights) */}
-                                        {selectedReport.enrichments?.executive_summary && (
+                                        {/* Executive Summary — hidden when highlights exist */}
+                                        {selectedReport.enrichments?.executive_summary && !((selectedReport.enrichments?.highlights?.length ?? 0) > 0) && (
                                             <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                                                 <button
                                                     onClick={() => {

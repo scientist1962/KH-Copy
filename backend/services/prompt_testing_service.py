@@ -133,10 +133,12 @@ class PromptTestingService:
             model_config=llm_config,
         )
 
-        # For display, render prompts with nested slugs for user readability
+        # For display, render prompts with actual values
+        # Templates may use flat slugs ({title}) or nested slugs ({article.title})
+        # so we render with both to handle either format
         nested_context = self._flat_to_nested_context(item, prompt_type)
-        rendered_system = self._render_prompt(prompt.system_prompt, nested_context)
-        rendered_user = self._render_prompt(prompt.user_prompt_template, nested_context)
+        rendered_system = self._render_prompt(prompt.system_prompt, nested_context, item)
+        rendered_user = self._render_prompt(prompt.user_prompt_template, nested_context, item)
 
         # Structured responses (dict) need to be serialized for display
         llm_response = result.data if result.ok else None
@@ -260,21 +262,34 @@ class PromptTestingService:
         else:
             raise ValueError(f"Unknown prompt type: {prompt_type}")
 
-    def _render_prompt(self, template: str, context: Dict[str, Any]) -> str:
-        """Render a prompt template by replacing slugs with context values"""
+    def _render_prompt(self, template: str, nested_context: Dict[str, Any], flat_context: Optional[Dict[str, Any]] = None) -> str:
+        """Render a prompt template by replacing slugs with context values.
+
+        Handles both nested slugs ({article.title}) and flat slugs ({title}).
+        """
         result = template
 
-        for top_key, top_value in context.items():
+        # First pass: nested slugs like {article.title}
+        for top_key, top_value in nested_context.items():
             if isinstance(top_value, dict):
                 for sub_key, sub_value in top_value.items():
                     slug = f"{{{top_key}.{sub_key}}}"
                     if isinstance(sub_value, list):
                         result = result.replace(slug, ", ".join(str(v) for v in sub_value))
                     else:
-                        result = result.replace(slug, str(sub_value))
+                        result = result.replace(slug, str(sub_value) if sub_value else "")
             else:
                 slug = f"{{{top_key}}}"
-                result = result.replace(slug, str(top_value))
+                result = result.replace(slug, str(top_value) if top_value else "")
+
+        # Second pass: flat slugs like {title}, {abstract}
+        if flat_context:
+            for key, value in flat_context.items():
+                slug = f"{{{key}}}"
+                if isinstance(value, list):
+                    result = result.replace(slug, ", ".join(str(v) for v in value))
+                else:
+                    result = result.replace(slug, str(value) if value else "")
 
         return result
 
