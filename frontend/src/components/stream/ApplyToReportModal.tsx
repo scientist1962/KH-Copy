@@ -45,7 +45,7 @@ import { showErrorToast } from '../../lib/errorToast';
 
 type PromptType = 'article_summary' | 'category_summary' | 'executive_summary' | 'stance_analysis' | 'opinionated_summary' | 'salience_score' | 'highlight_blurb';
 
-const ARTICLE_LEVEL_TYPES: PromptType[] = ['article_summary', 'stance_analysis', 'opinionated_summary', 'salience_score', 'highlight_blurb'];
+const ARTICLE_LEVEL_TYPES: PromptType[] = ['article_summary', 'stance_analysis', 'salience_score', 'opinionated_summary', 'highlight_blurb'];
 
 const PROMPT_TYPE_TITLES: Record<PromptType, string> = {
     article_summary: 'Apply Article Summaries',

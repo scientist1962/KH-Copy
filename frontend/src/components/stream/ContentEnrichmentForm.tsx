@@ -89,7 +89,7 @@ const PROMPT_TYPE_SHORT_LABELS: Record<PromptType, string> = {
 };
 
 /** Article-level prompt types — shown with article selector, in dependency order */
-const ARTICLE_LEVEL_TYPES: PromptType[] = ['article_summary', 'stance_analysis', 'opinionated_summary', 'salience_score', 'highlight_blurb'];
+const ARTICLE_LEVEL_TYPES: PromptType[] = ['article_summary', 'stance_analysis', 'salience_score', 'opinionated_summary', 'highlight_blurb'];
 
 /** Report-level prompt types */
 const REPORT_LEVEL_TYPES: PromptType[] = ['category_summary', 'executive_summary'];
