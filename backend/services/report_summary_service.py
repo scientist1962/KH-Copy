@@ -263,6 +263,7 @@ PROMPT_SLUGS = {
         ("{article.journal}", "journal", "Journal where published"),
         ("{article.publication_date}", "publication_date", "Publication date"),
         ("{article.abstract}", "abstract", "Article abstract"),
+        ("{article.category}", "category", "Category the article is assigned to"),
         ("{article.filter_reason}", "filter_reason", "AI reasoning for semantic filter"),
     ],
     "category_summary": [
@@ -292,17 +293,20 @@ PROMPT_SLUGS = {
         ("{article.journal}", "journal", "Journal where published"),
         ("{article.publication_date}", "publication_date", "Publication date"),
         ("{article.abstract}", "abstract", "Article abstract"),
+        ("{article.category}", "category", "Category the article is assigned to"),
         ("{article.summary}", "article_summary", "AI-generated summary of the article"),
     ],
     "opinionated_summary": [
         ("{article.title}", "title", "Title of the article"),
         ("{article.abstract}", "abstract", "Article abstract"),
+        ("{article.category}", "category", "Category the article is assigned to"),
         ("{article.summary}", "article_summary", "Neutral AI summary of the article"),
         ("{stance.analysis}", "stance_analysis", "Full stance analysis text"),
         ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
     ],
     "salience_score": [
         ("{article.title}", "title", "Title of the article"),
+        ("{article.category}", "category", "Category the article is assigned to"),
         ("{article.summary}", "article_summary", "Neutral AI summary of the article"),
         ("{relevance.score}", "relevance_score", "Relevance score (0.0-1.0)"),
         ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
@@ -312,6 +316,7 @@ PROMPT_SLUGS = {
     "highlight_blurb": [
         ("{article.title}", "title", "Title of the article"),
         ("{article.abstract}", "abstract", "Article abstract"),
+        ("{article.category}", "category", "Category the article is assigned to"),
         ("{opinionated_summary}", "opinionated_summary", "Litigation-oriented summary of the article"),
         ("{relevance.reason}", "relevance_reason", "Why the article is relevant to the stream"),
         ("{stance.stance}", "stance", "Stance direction: pro-defense, pro-plaintiff, neutral, mixed, unclear"),
@@ -547,6 +552,7 @@ class ReportSummaryService:
         self,
         associations: List["ReportArticleAssociation"],
         stream: "ResearchStream",
+        categories: Optional[List] = None,
     ) -> List[Dict[str, Any]]:
         """
         Build items list for article summary generation from associations.
@@ -554,6 +560,7 @@ class ReportSummaryService:
         Args:
             associations: List of ReportArticleAssociation with loaded article relationship
             stream: ResearchStream for context
+            categories: Optional list of category objects/dicts for ID→name resolution
 
         Returns:
             List of item dicts ready for generate_article_summary()
@@ -572,6 +579,7 @@ class ReportSummaryService:
                 "journal": article.journal or "Unknown",
                 "publication_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "Unknown",
                 "abstract": article.abstract or "",
+                "category": self._get_category_name(assoc, categories),
                 "filter_reason": wip_article.filter_score_reason if wip_article else "",
                 "stream_name": stream.stream_name or "" if stream else "",
                 "stream_purpose": stream.purpose or "" if stream else "",
@@ -728,6 +736,7 @@ class ReportSummaryService:
         self,
         associations: List["ReportArticleAssociation"],
         stream: "ResearchStream",
+        categories: Optional[List] = None,
     ) -> List[Dict[str, Any]]:
         """
         Build items for stance analysis generation.
@@ -746,6 +755,7 @@ class ReportSummaryService:
                 "journal": article.journal or "Unknown",
                 "publication_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "Unknown",
                 "abstract": article.abstract or "",
+                "category": self._get_category_name(assoc, categories),
                 "article_summary": assoc.get_enrichment("article_summary") or "",
                 "stream_name": stream.stream_name or "" if stream else "",
                 "stream_purpose": stream.purpose or "" if stream else "",
@@ -755,6 +765,7 @@ class ReportSummaryService:
     def build_opinionated_summary_items(
         self,
         associations: List["ReportArticleAssociation"],
+        categories: Optional[List] = None,
     ) -> List[Dict[str, Any]]:
         """
         Build items for opinionated summary generation.
@@ -779,6 +790,7 @@ class ReportSummaryService:
                 "id": article.article_id,
                 "title": article.title or "Untitled",
                 "abstract": article.abstract or "",
+                "category": self._get_category_name(assoc, categories),
                 "article_summary": assoc.get_enrichment("article_summary") or "",
                 "stance_analysis": stance_text,
                 "relevance_reason": relevance,
@@ -788,6 +800,7 @@ class ReportSummaryService:
     def build_salience_items(
         self,
         associations: List["ReportArticleAssociation"],
+        categories: Optional[List] = None,
     ) -> List[Dict[str, Any]]:
         """
         Build items for salience scoring.
@@ -811,6 +824,7 @@ class ReportSummaryService:
             items.append({
                 "id": article.article_id,
                 "title": article.title or "Untitled",
+                "category": self._get_category_name(assoc, categories),
                 "article_summary": assoc.get_enrichment("article_summary") or "",
                 "relevance_score": str(assoc.relevance_score or 0),
                 "relevance_reason": assoc.relevance_rationale or "",
@@ -822,6 +836,7 @@ class ReportSummaryService:
     def build_highlight_blurb_items(
         self,
         associations: List["ReportArticleAssociation"],
+        categories: Optional[List] = None,
     ) -> List[Dict[str, Any]]:
         """
         Build items for highlight blurb generation.
@@ -853,6 +868,7 @@ class ReportSummaryService:
                 "id": article.article_id,
                 "title": article.title or "Untitled",
                 "abstract": article.abstract or "",
+                "category": self._get_category_name(assoc, categories),
                 "opinionated_summary": opinionated,
                 "relevance_reason": relevance,
                 "stance": stance_dir,
@@ -860,6 +876,20 @@ class ReportSummaryService:
                 "stance_analysis": stance_text,
             })
         return items
+
+    @staticmethod
+    def _get_category_name(assoc: "ReportArticleAssociation", categories: Optional[List] = None) -> str:
+        """Resolve first presentation_category ID to a name using the categories list."""
+        cat_ids = assoc.presentation_categories or []
+        if not cat_ids or not categories:
+            return ", ".join(cat_ids) if cat_ids else ""
+        cat_map = {}
+        for c in categories:
+            cid = c.get("id") if isinstance(c, dict) else getattr(c, "id", None)
+            cname = c.get("name") if isinstance(c, dict) else getattr(c, "name", None)
+            if cid:
+                cat_map[cid] = cname or cid
+        return ", ".join(cat_map.get(cid, cid) for cid in cat_ids)
 
     # =========================================================================
     # Formatting Helper Methods

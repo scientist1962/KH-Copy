@@ -210,6 +210,7 @@ class PromptTestingService:
             items = self.summary_service.build_article_summary_items(
                 associations=associations,
                 stream=stream,
+                categories=categories,
             )
             if not items:
                 raise ValueError("No articles available for testing")
@@ -222,6 +223,7 @@ class PromptTestingService:
             items = self.summary_service.build_stance_items(
                 associations=associations,
                 stream=stream,
+                categories=categories,
             )
             if not items:
                 raise ValueError("No articles available for testing")
@@ -232,6 +234,7 @@ class PromptTestingService:
         elif prompt_type == "opinionated_summary":
             items = self.summary_service.build_opinionated_summary_items(
                 associations=associations,
+                categories=categories,
             )
             if not items:
                 raise ValueError("No articles with stance/relevance data available for testing")
@@ -242,6 +245,7 @@ class PromptTestingService:
         elif prompt_type == "salience_score":
             items = self.summary_service.build_salience_items(
                 associations=associations,
+                categories=categories,
             )
             if not items:
                 raise ValueError("No articles with relevance data available for testing")
@@ -252,6 +256,7 @@ class PromptTestingService:
         elif prompt_type == "highlight_blurb":
             items = self.summary_service.build_highlight_blurb_items(
                 associations=associations,
+                categories=categories,
             )
             if not items:
                 raise ValueError("No articles with opinionated summary data available for testing")
@@ -310,6 +315,7 @@ class PromptTestingService:
                     "journal": flat_item.get("journal", ""),
                     "publication_date": flat_item.get("publication_date", ""),
                     "abstract": flat_item.get("abstract", ""),
+                    "category": flat_item.get("category", ""),
                     "filter_reason": flat_item.get("filter_reason", ""),
                 }
             }
@@ -358,6 +364,7 @@ class PromptTestingService:
                     "journal": flat_item.get("journal", ""),
                     "publication_date": flat_item.get("publication_date", ""),
                     "abstract": flat_item.get("abstract", ""),
+                    "category": flat_item.get("category", ""),
                     "summary": flat_item.get("article_summary", ""),
                 },
             }
@@ -366,6 +373,7 @@ class PromptTestingService:
                 "article": {
                     "title": flat_item.get("title", ""),
                     "abstract": flat_item.get("abstract", ""),
+                    "category": flat_item.get("category", ""),
                     "summary": flat_item.get("article_summary", ""),
                 },
                 "stance": {
@@ -379,6 +387,7 @@ class PromptTestingService:
             return {
                 "article": {
                     "title": flat_item.get("title", ""),
+                    "category": flat_item.get("category", ""),
                     "summary": flat_item.get("article_summary", ""),
                 },
                 "relevance": {
@@ -395,6 +404,7 @@ class PromptTestingService:
                 "article": {
                     "title": flat_item.get("title", ""),
                     "abstract": flat_item.get("abstract", ""),
+                    "category": flat_item.get("category", ""),
                 },
                 "opinionated_summary": flat_item.get("opinionated_summary", ""),
                 "relevance": {
