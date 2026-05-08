@@ -325,6 +325,13 @@ PROMPT_SLUGS = {
         ("{stance.confidence}", "stance_confidence", "Confidence in the stance assessment (0-1)"),
         ("{stance.analysis}", "stance_analysis", "Full stance analysis rationale"),
     ],
+    "semantic_filter": [
+        ("{article.title}", "title", "Title of the article"),
+        ("{article.abstract}", "abstract", "Article abstract"),
+        ("{article.summary}", "summary", "AI-generated summary, when available"),
+        ("{article.journal}", "journal", "Journal where published"),
+        ("{article.authors}", "authors", "Authors of the article"),
+    ],
 }
 
 

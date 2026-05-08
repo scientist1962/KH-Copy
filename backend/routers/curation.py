@@ -22,7 +22,7 @@ import logging
 
 from utils.date_utils import format_pub_date
 from database import get_async_db
-from models import User, UserRole, CurationEvent
+from models import User, UserRole, CurationEvent, ApprovalStatus
 from services import auth_service
 from services.report_service import ReportService, get_report_service
 from services.wip_article_service import WipArticleService, get_wip_article_service
@@ -1379,114 +1379,28 @@ async def regenerate_highlights(
     logger.info(f"regenerate_highlights - user_id={current_user.user_id}, report_id={report_id}")
 
     try:
-        summary_service = ReportSummaryService()
-
+        # Verify access; raises if not allowed
         curation_data = await service.get_curation_view(report_id, current_user.user_id)
         report = curation_data.report
-        stream = curation_data.stream
 
-        # Parse enrichment_config from dict to Pydantic model
-        raw_config = stream.enrichment_config if stream else None
-        enrichment_config = None
-        if raw_config and isinstance(raw_config, dict):
-            from schemas.research_stream import EnrichmentConfig
-            enrichment_config = EnrichmentConfig(**raw_config)
-        elif raw_config and hasattr(raw_config, 'prompts'):
-            enrichment_config = raw_config
-
-        associations = await service.association_service.get_visible_for_report(report_id)
-
-        # Step 1: Opinionated summaries
-        op_items = summary_service.build_opinionated_summary_items(associations)
-        opinionated_count = 0
-        if op_items:
-            op_results = await summary_service.generate("opinionated_summary",
-                items=op_items, enrichment_config=enrichment_config
-            )
-            id_to_assoc = {a.article.article_id: a for a in associations if a.article}
-            op_updates = []
-            for i, result in enumerate(op_results):
-                if result.ok and result.data:
-                    article_id = op_items[i].get("id")
-                    assoc = id_to_assoc.get(article_id)
-                    if assoc:
-                        op_updates.append((assoc, "opinionated_summary", result.data))
-            if op_updates:
-                opinionated_count = await service.association_service.bulk_update_ai_enrichments_from_pipeline(op_updates)
-
-        # Step 2: Salience scores
-        sal_items = summary_service.build_salience_items(associations)
-        salience_count = 0
-        if sal_items:
-            sal_results = await summary_service.generate("salience_score",
-                items=sal_items, enrichment_config=enrichment_config
-            )
-            # Re-fetch associations after step 1 commit
-            associations = await service.association_service.get_visible_for_report(report_id)
-            id_to_assoc = {a.article.article_id: a for a in associations if a.article}
-            sal_updates = []
-            for i, result in enumerate(sal_results):
-                if result.ok and isinstance(result.data, dict):
-                    article_id = sal_items[i].get("id")
-                    assoc = id_to_assoc.get(article_id)
-                    if assoc:
-                        sal_updates.append((assoc, "salience_score", result.data.get("score", 0)))
-                        sal_updates.append((assoc, "salience_reason", result.data.get("reason", "")))
-            if sal_updates:
-                salience_count = await service.association_service.bulk_update_ai_enrichments_from_pipeline(sal_updates)
-
-        # Step 3: Selection + blurbs (reuse pipeline logic)
+        # Delegate the chain (opinionated → salience → selection → blurbs →
+        # report.highlights write) to PipelineService — single source of truth.
         from services.pipeline_service import PipelineService
         pipeline_svc = PipelineService(db)
+        result = await pipeline_svc._regenerate_highlights_chain(report)
 
-        # Re-fetch after salience updates
-        associations = await service.association_service.get_visible_for_report(report_id)
-        selected = pipeline_svc._select_highlight_articles(associations)
+        # Re-read the highlights from the report record for the response
+        await db.refresh(report)
+        highlights = (report.enrichments or {}).get("highlights", []) if hasattr(report, "enrichments") else []
 
-        highlights = []
-        if selected:
-            blurb_items = summary_service.build_highlight_blurb_items(selected)
-            blurb_results = []
-            if blurb_items:
-                blurb_results = await summary_service.generate("highlight_blurb",
-                    items=blurb_items, enrichment_config=enrichment_config
-                )
-
-            from utils.date_utils import format_pub_date
-            for i, assoc in enumerate(selected):
-                article = assoc.article
-                blurb = blurb_results[i].data if i < len(blurb_results) and blurb_results[i].ok and isinstance(blurb_results[i].data, dict) else None
-
-                authors = article.authors or []
-                first_author = ""
-                if isinstance(authors, list) and authors:
-                    first = authors[0]
-                    first_author = first.split(",")[0].split()[0] if isinstance(first, str) else ""
-
-                highlights.append({
-                    "article_id": article.article_id,
-                    "pmid": article.pmid,
-                    "headline": blurb["headline"] if blurb else article.title[:60],
-                    "takeaway": blurb["takeaway"] if blurb else "",
-                    "article_ref": {
-                        "first_author": first_author,
-                        "title": article.title,
-                        "journal": article.journal or "",
-                        "pub_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "",
-                    },
-                    "salience_score": (assoc.ai_enrichments or {}).get("salience_score", 0),
-                    "category_id": (assoc.presentation_categories or [None])[0],
-                })
-
-        # Save highlights to report
-        service.update_enrichment(report, "highlights", highlights)
-        await db.commit()
-
-        logger.info(f"regenerate_highlights complete - {len(highlights)} highlights, {opinionated_count} opinionated, {salience_count} salience")
+        logger.info(
+            f"regenerate_highlights complete - {result['highlights_count']} highlights, "
+            f"{result['opinionated_count']} opinionated, {result['salience_count']} salience"
+        )
         return RegenerateHighlightsResponse(
             highlights=highlights,
-            opinionated_count=opinionated_count,
-            salience_count=salience_count,
+            opinionated_count=result["opinionated_count"],
+            salience_count=result["salience_count"],
         )
 
     except HTTPException:
@@ -1497,6 +1411,70 @@ async def regenerate_highlights(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to regenerate highlights: {str(e)}"
         )
+
+
+class RegenerateAllResponse(BaseModel):
+    """Response for full enrichment regeneration."""
+    report_id: int
+    stages: List[str]
+    categorized_count: Optional[int] = None
+    category_summaries_count: Optional[int] = None
+    highlights: Optional[Dict[str, Any]] = None
+
+
+@router.post("/{report_id}/regenerate-all", response_model=RegenerateAllResponse)
+async def regenerate_all_enrichments(
+    report_id: int,
+    db: AsyncSession = Depends(get_async_db),
+    service: ReportService = Depends(get_report_service),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Regenerate every enrichment stage for an existing report, in pipeline-correct
+    dependency order:
+
+      1. article summaries
+      2. stance analysis (if configured)
+      3. categorize
+      4. category summaries
+      5. executive summary
+      6. highlights chain (opinionated → salience → selection → blurbs;
+         also writes highlights onto the report record)
+
+    Skips retrieval / dedup / filter / report-creation since those already
+    happened. Only allowed for non-approved reports.
+    """
+    logger.info(f"regenerate_all_enrichments - user_id={current_user.user_id}, report_id={report_id}")
+
+    try:
+        # Verify access + non-approved guard via the curation view loader
+        curation_data = await service.get_curation_view(report_id, current_user.user_id)
+        report = curation_data.report
+        if report.approval_status == ApprovalStatus.APPROVED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot regenerate enrichments for approved reports"
+            )
+
+        from services.pipeline_service import PipelineService
+        pipeline_svc = PipelineService(db)
+        summary = await pipeline_svc.regenerate_all_enrichments_for_report(report_id)
+
+        logger.info(
+            f"regenerate_all_enrichments complete - report_id={report_id}, "
+            f"stages={summary.get('stages')}"
+        )
+        return RegenerateAllResponse(**summary)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"regenerate_all_enrichments failed: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to regenerate all enrichments: {str(e)}"
+        )
+
 
 
 @router.post("/{report_id}/articles/{article_id}/regenerate-opinionated-summary", response_model=RegenerateOpinionatedSummaryResponse)

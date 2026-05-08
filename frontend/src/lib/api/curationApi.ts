@@ -133,11 +133,33 @@ export interface CurationHistoryResponse {
     total_count: number;
 }
 
+export interface WipArticleAnalytics {
+    id: number;
+    title: string;
+    retrieval_group_id: string;
+    is_duplicate: boolean;
+    duplicate_of_id: number | null;
+    passed_semantic_filter: boolean | null;
+    filter_score: number | null;
+    filter_score_reason: string | null;
+    included_in_report: boolean;
+    presentation_categories: string[];
+    authors: string[];
+    journal: string | null;
+    pub_year: number | null;
+    pub_month: number | null;
+    pub_day: number | null;
+    pmid: string | null;
+    doi: string | null;
+    abstract: string | null;
+}
+
 export interface PipelineAnalyticsResponse {
     report_id: number;
     execution_id: string | null;
     retrieval_config: Record<string, unknown> | null;
     stats: CurationStats;
+    wip_articles: WipArticleAnalytics[];
     [key: string]: unknown;
 }
 
@@ -963,6 +985,33 @@ export async function regenerateHighlights(
 ): Promise<RegenerateHighlightsResponse> {
     const response = await api.post<RegenerateHighlightsResponse>(
         `${BASE_PATH}/${reportId}/regenerate/highlights`
+    );
+    return response.data;
+}
+
+export interface RegenerateAllResponse {
+    report_id: number;
+    stages: string[];
+    categorized_count: number | null;
+    category_summaries_count: number | null;
+    highlights: {
+        highlights_count: number;
+        opinionated_count: number;
+        salience_count: number;
+    } | null;
+}
+
+/**
+ * Regenerate every enrichment stage for a report in pipeline-correct order.
+ * Skips retrieval/dedup/filter/report-creation since those already happened.
+ * Runs: article summaries → stance → categorize → category summaries →
+ * executive summary → highlights chain (which also writes onto the report record).
+ */
+export async function regenerateAllEnrichments(
+    reportId: number
+): Promise<RegenerateAllResponse> {
+    const response = await api.post<RegenerateAllResponse>(
+        `${BASE_PATH}/${reportId}/regenerate-all`
     );
     return response.data;
 }

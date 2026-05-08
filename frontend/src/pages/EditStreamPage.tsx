@@ -58,6 +58,8 @@ import CurationNotesTab from '../components/stream/CurationNotesTab';
 import { WorkbenchState } from '../components/stream/QueryRefinementWorkbench';
 import ContentEnrichmentForm from '../components/stream/ContentEnrichmentForm';
 import CategorizationPromptForm from '../components/stream/CategorizationPromptForm';
+import PipelineSpineNav from '../components/stream/PipelineSpineNav';
+import SemanticFilterForm from '../components/stream/SemanticFilterForm';
 import StanceAnalysisPromptForm from '../components/stream/StanceAnalysisPromptForm';
 import ChatTray from '../components/chat/ChatTray';
 import { promptTestingApi, PromptTemplate, SlugInfo } from '../lib/api/promptTestingApi';
@@ -69,7 +71,7 @@ import RetrievalProposalCard from '../components/chat/RetrievalProposalCard';
 import QuerySuggestionCard from '../components/chat/QuerySuggestionCard';
 import FilterSuggestionCard from '../components/chat/FilterSuggestionCard';
 
-type TabType = 'semantic' | 'retrieval' | 'presentation' | 'enrichment' | 'model-settings' | 'article-analysis' | 'pipeline' | 'curation-notes';
+type TabType = 'semantic' | 'retrieval' | 'filter' | 'presentation' | 'enrichment' | 'model-settings' | 'article-analysis' | 'pipeline' | 'curation-notes';
 type PresentationSubTab = 'categories' | 'categorization-prompt';
 
 interface PromptSuggestion {
@@ -862,58 +864,16 @@ export default function EditStreamPage() {
             {/* Scrollable Content */}
             <div className="flex-1 min-h-0 flex flex-col px-6 py-6">
                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 flex-1 min-h-0 flex flex-col">
-                    {/* Tabs — two groups: Design and Operations */}
-                    <div className="border-b border-gray-200 dark:border-gray-700 mb-4 flex-shrink-0">
-                        <nav className="-mb-px flex items-center space-x-5">
-                            {/* Design group */}
-                            <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider font-semibold">Design</span>
-                            {([
-                                { id: 'semantic' as TabType, label: 'Semantic Space', active: 'border-purple-500 text-purple-600 dark:text-purple-400' },
-                                { id: 'retrieval' as TabType, label: 'Retrieval', active: 'border-blue-500 text-blue-600 dark:text-blue-400' },
-                                { id: 'presentation' as TabType, label: 'Presentation', active: 'border-green-500 text-green-600 dark:text-green-400' },
-                                { id: 'enrichment' as TabType, label: 'Enrichment', active: 'border-purple-500 text-purple-600 dark:text-purple-400' },
-                                { id: 'model-settings' as TabType, label: 'Model Settings', active: 'border-indigo-500 text-indigo-600 dark:text-indigo-400' },
-                            ]).map(tab => (
-                                <button
-                                    key={tab.id}
-                                    type="button"
-                                    onClick={() => setActiveTab(tab.id)}
-                                    className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                                        activeTab === tab.id
-                                            ? tab.active
-                                            : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                                    }`}
-                                >
-                                    {tab.label}
-                                </button>
-                            ))}
+                    {/* Pipeline-spine navigation (draft) — replaces flat tab strip with a layout
+                        that mirrors the actual pipeline shape: identity → stages → cross-cutting → ops. */}
+                    <PipelineSpineNav
+                        activeTab={activeTab as any}
+                        onSelect={(t) => setActiveTab(t as TabType)}
+                    />
 
-                            <div className="border-l border-gray-300 dark:border-gray-600 h-6 self-center mx-1" />
-
-                            {/* Operations group */}
-                            <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider font-semibold">Operations</span>
-                            {([
-                                { id: 'pipeline' as TabType, label: 'Pipeline', active: 'border-orange-500 text-orange-600 dark:text-orange-400' },
-                                { id: 'curation-notes' as TabType, label: 'Curation Notes', active: 'border-teal-500 text-teal-600 dark:text-teal-400' },
-                            ]).map(tab => (
-                                <button
-                                    key={tab.id}
-                                    type="button"
-                                    onClick={() => setActiveTab(tab.id)}
-                                    className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                                        activeTab === tab.id
-                                            ? tab.active
-                                            : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:text-gray-400 dark:hover:text-gray-300'
-                                    }`}
-                                >
-                                    {tab.label}
-                                </button>
-                            ))}
-                        </nav>
-                    </div>
 
                     {/* Form for Layers 1-3 */}
-                    {(activeTab === 'semantic' || activeTab === 'retrieval' || activeTab === 'presentation') && (
+                    {(activeTab === 'semantic' || activeTab === 'retrieval' || activeTab === 'filter' || activeTab === 'presentation') && (
                     <form id="edit-stream-form" onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
                         {/* Layer 1: Semantic Space Tab */}
                         {activeTab === 'semantic' && (
@@ -945,6 +905,19 @@ export default function EditStreamPage() {
                                 <RetrievalConfigForm
                                     retrievalConfig={form.retrieval_config}
                                     onChange={(updated) => setForm({ ...form, retrieval_config: updated })}
+                                />
+                            </div>
+                        )}
+
+                        {/* Pipeline Stage: Semantic Filter (per-query, edited via slug-based UX) */}
+                        {activeTab === 'filter' && (
+                            <div className="flex-1 min-h-0 flex flex-col">
+                                <SemanticFilterForm
+                                    retrievalConfig={form.retrieval_config}
+                                    onChange={(updated) => setForm({ ...form, retrieval_config: updated })}
+                                    canModify={canModify}
+                                    streamId={streamId ? parseInt(streamId, 10) : undefined}
+                                    stream={stream}
                                 />
                             </div>
                         )}

@@ -40,6 +40,7 @@ export interface TestFilterRequest {
     threshold?: number;  // 0.0-1.0, default 0.7
     output_type?: 'boolean' | 'number' | 'text';
     llm_config?: ModelConfig;
+    user_prompt_template?: string | null;  // Optional override for per-article rendering
 }
 
 export interface FilterResultItem {

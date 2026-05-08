@@ -312,16 +312,14 @@ class WipArticleService:
 
     async def bulk_update_filter_results(
         self,
-        results: List[Any],
+        results: List[Any],  # List[SemanticFilterResult] — typed loosely to avoid import
         article_map: Dict[str, WipArticle],
-        threshold: float
     ) -> Tuple[int, int, int]:
-        """Apply filter results to WipArticles and commit.
+        """Apply SemanticFilterResult outcomes to WipArticles and commit.
 
         Args:
-            results: List of AIEvaluationResult from eval_service.score()
-            article_map: Dict mapping result IDs to WipArticle objects
-            threshold: Score threshold for pass/fail
+            results: List of SemanticFilterResult from apply_semantic_filter()
+            article_map: Dict mapping result item_id to WipArticle objects
 
         Returns:
             Tuple of (passed_count, rejected_count, error_count)
@@ -331,25 +329,21 @@ class WipArticleService:
         errors = 0
 
         for result in results:
-            article = article_map.get(result.input["id"])
+            article = article_map.get(result.item_id)
             if not article:
                 continue
 
-            if not result.ok:
+            if result.error:
                 errors += 1
                 article.filter_score = None
                 article.filter_score_reason = f"ERROR: {result.error}"
                 continue
 
-            score = result.data.get("value", 0.0) if result.data else 0.0
-            reasoning = result.data.get("reasoning", "") if result.data else ""
-            is_relevant = score >= threshold
+            article.passed_semantic_filter = result.passed
+            article.filter_score = result.score
+            article.filter_score_reason = result.reasoning
 
-            article.passed_semantic_filter = is_relevant
-            article.filter_score = score
-            article.filter_score_reason = reasoning
-
-            if is_relevant:
+            if result.passed:
                 passed += 1
             else:
                 rejected += 1

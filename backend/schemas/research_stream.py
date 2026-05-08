@@ -94,7 +94,15 @@ class ScheduleConfig(BaseModel):
 class SemanticFilter(BaseModel):
     """Semantic filtering configuration"""
     enabled: bool = Field(default=False, description="Whether semantic filtering is enabled")
-    criteria: str = Field(default="", description="Text description of what should pass/fail")
+    criteria: str = Field(default="", description="System instruction: what makes an article relevant")
+    user_prompt_template: Optional[str] = Field(
+        default=None,
+        description=(
+            "Optional override for the per-article user prompt. Supports {article.title}, "
+            "{article.abstract}, {article.summary}, {article.journal}, {article.authors}. "
+            "If unset, the default scaffold is used (current behavior preserved)."
+        ),
+    )
     threshold: float = Field(default=0.7, ge=0.0, le=1.0, description="Confidence threshold (0.0 to 1.0)")
 
 

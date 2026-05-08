@@ -8,7 +8,8 @@ import {
     Bars2Icon,
     Bars3BottomLeftIcon,
     SparklesIcon,
-    DocumentTextIcon
+    DocumentTextIcon,
+    ArrowPathIcon
 } from '@heroicons/react/24/outline';
 import { ReportWithArticles } from '../../types';
 import ExportMenu from '../ui/ExportMenu';
@@ -32,6 +33,8 @@ export interface ReportHeaderProps {
     onDeleteReport: () => void;
     onExportCSV?: () => void;
     onExportPDF?: () => void;
+    onRegenerateAll?: () => void;
+    isRegenerating?: boolean;
 }
 
 export default function ReportHeader({
@@ -49,7 +52,9 @@ export default function ReportHeader({
     onShowAnalytics,
     onDeleteReport,
     onExportCSV,
-    onExportPDF
+    onExportPDF,
+    onRegenerateAll,
+    isRegenerating = false,
 }: ReportHeaderProps) {
     const exportOptions = [
         ...(onExportCSV ? [{
@@ -90,6 +95,16 @@ export default function ReportHeader({
                                     title="View pipeline analytics and detailed metrics"
                                 >
                                     <ChartBarIcon className="h-4 w-4" />
+                                </button>
+                            )}
+                            {onRegenerateAll && report.approval_status !== 'approved' && (
+                                <button
+                                    onClick={onRegenerateAll}
+                                    disabled={isRegenerating}
+                                    className="p-1.5 rounded-md transition-colors bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    title="Regenerate all enrichments (article summaries, stance, categorize, summaries, highlights)"
+                                >
+                                    <ArrowPathIcon className={`h-4 w-4 ${isRegenerating ? 'animate-spin' : ''}`} />
                                 </button>
                             )}
                         </>

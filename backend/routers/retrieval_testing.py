@@ -53,6 +53,10 @@ class TestFilterRequest(BaseModel):
     threshold: float = Field(0.7, ge=0.0, le=1.0, description="Minimum score to pass (0.0-1.0)")
     output_type: str = Field("boolean", description="Output type: 'boolean', 'number', or 'text'")
     llm_config: Optional[ModelConfig] = Field(None, description="LLM configuration")
+    user_prompt_template: Optional[str] = Field(
+        None,
+        description="Optional override for the per-article user prompt. Supports {article.X} slugs."
+    )
 
 
 class FilterResultItem(BaseModel):
@@ -158,7 +162,8 @@ async def test_filter(
             filter_criteria=request.filter_criteria,
             threshold=request.threshold,
             output_type=request.output_type,
-            llm_config=request.llm_config
+            llm_config=request.llm_config,
+            user_prompt_template=request.user_prompt_template,
         )
 
         filter_results = [FilterResultItem(**r) for r in results_list]

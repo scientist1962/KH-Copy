@@ -79,6 +79,7 @@ export default function ReportsPage() {
 
     // Modal state
     const [showAnalytics, setShowAnalytics] = useState(false);
+    const [regeneratingAll, setRegeneratingAll] = useState(false);
     const [showExecutionConfig, setShowExecutionConfig] = useState(false);
     const [configData, setConfigData] = useState<ReportConfigResponse | null>(null);
     const [configLoading, setConfigLoading] = useState(false);
@@ -370,6 +371,35 @@ export default function ReportsPage() {
             }
         } catch (err) {
             showErrorToast(err, 'Failed to delete report');
+        }
+    };
+
+    const handleRegenerateAll = async () => {
+        if (!selectedReport) return;
+        const confirmed = confirm(
+            `Regenerate ALL enrichments for "${selectedReport.report_name}"?\n\n` +
+            `This re-runs article summaries → stance → categorize → category summaries → ` +
+            `executive summary → highlights, in order, using the stream's current prompts. ` +
+            `It overwrites existing AI-generated content for this report and may take a few ` +
+            `minutes depending on article count. Cannot be done on approved reports.`
+        );
+        if (!confirmed) return;
+
+        track('regenerate_all', { report_id: selectedReport.report_id });
+        setRegeneratingAll(true);
+        try {
+            const { regenerateAllEnrichments } = await import('../lib/api/curationApi');
+            const result = await regenerateAllEnrichments(selectedReport.report_id);
+            // Reload the report so the user sees the fresh enrichments
+            await loadReportDetails(selectedReport.report_id);
+            alert(
+                `Regenerated ${result.stages.length} stages: ${result.stages.join(', ')}.` +
+                (result.highlights ? ` ${result.highlights.highlights_count} highlights.` : '')
+            );
+        } catch (err) {
+            showErrorToast(err, 'Failed to regenerate enrichments');
+        } finally {
+            setRegeneratingAll(false);
         }
     };
 
@@ -936,6 +966,8 @@ export default function ReportsPage() {
                                             const safeName = selectedReport.report_name.replace(/[^a-z0-9]/gi, '_').substring(0, 30);
                                             generateReportPDF(selectedReport, `report-${safeName}.pdf`);
                                         }}
+                                        onRegenerateAll={isPlatformAdmin ? handleRegenerateAll : undefined}
+                                        isRegenerating={regeneratingAll}
                                     />
 
                                     {/* Report Content */}

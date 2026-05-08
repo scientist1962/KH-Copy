@@ -231,18 +231,26 @@ class RetrievalTestingService:
         articles: List[CanonicalResearchArticle],
         filter_criteria: str,
         threshold: float,
-        output_type: str = "boolean",
-        llm_config: Optional[ModelConfig] = None
+        output_type: str = "number",  # Retained for API back-compat; only "number" is supported
+        llm_config: Optional[ModelConfig] = None,
+        user_prompt_template: Optional[str] = None,
     ) -> List[Dict]:
         """
         Apply semantic filtering to articles in parallel.
+
+        Delegates prompt construction and scoring to the shared
+        semantic_filter_service so production and test paths stay in lockstep.
 
         Args:
             articles: List of articles to filter
             filter_criteria: Natural language filter criteria
             threshold: Minimum score to pass (0.0-1.0)
-            output_type: Expected output type ('boolean', 'number', or 'text')
+            output_type: Retained for API back-compat; the service always uses
+                score-based filtering (only path actually used by callers).
             llm_config: Optional LLM configuration (uses defaults if not provided)
+            user_prompt_template: Optional override for the per-article rendering.
+                Supports {article.title}, {article.abstract}, {article.summary},
+                {article.journal}, {article.authors} slugs.
 
         Returns:
             List of filter result dicts with article, passed, score, reasoning
@@ -250,96 +258,39 @@ class RetrievalTestingService:
         if not articles:
             return []
 
-        # Convert articles to dicts for evaluation
-        items = [article.model_dump() for article in articles]
+        # Build items keyed by id (or pmid / index fallback) so we can match
+        # results back to articles
+        from services.semantic_filter_service import apply_semantic_filter
 
-        options = LLMOptions(max_concurrent=50)
-
-        # Base prompt template - filter_criteria is embedded directly
-        prompt_template = f"""## Article
-Title: {{title}}
-Abstract: {{abstract}}
-Authors: {{authors}}
-Journal: {{journal}}
-
-## Task
-{filter_criteria}"""
-
-        # Use AIEvaluationService based on output type
-        if output_type == "boolean":
-            eval_results = await self.eval_service.filter(
-                items=items,
-                prompt_template=prompt_template,
-                include_reasoning=True,
-                model_config=llm_config,
-                options=options
-            )
-        elif output_type == "number":
-            score_template = prompt_template + "\n\nScore from {min_value} to {max_value}."
-            eval_results = await self.eval_service.score(
-                items=items,
-                prompt_template=score_template,
-                include_reasoning=True,
-                model_config=llm_config,
-                options=options
-            )
-        else:  # "text"
-            eval_results = await self.eval_service.extract(
-                items=items,
-                prompt_template=prompt_template,
-                output_type="text",
-                include_reasoning=True,
-                model_config=llm_config,
-                options=options
-            )
-
-        # Ensure results is a list
-        if not isinstance(eval_results, list):
-            eval_results = [eval_results]
-
-        # Convert results to expected format (results are in same order as input)
-        results = []
+        article_by_id: Dict[str, CanonicalResearchArticle] = {}
+        items: List[Dict[str, Any]] = []
         for i, article in enumerate(articles):
-            if i >= len(eval_results):
-                results.append({
-                    "article": article,
-                    "passed": False,
-                    "score": 0.0,
-                    "reasoning": "No result found"
-                })
-                continue
+            d = article.model_dump()
+            item_id = str(d.get("id") or d.get("pmid") or f"idx-{i}")
+            d["id"] = item_id
+            article_by_id[item_id] = article
+            items.append(d)
 
-            result = eval_results[i]
-            data = result.data or {}
+        results = await apply_semantic_filter(
+            items=items,
+            filter_criteria=filter_criteria,
+            threshold=threshold,
+            eval_service=self.eval_service,
+            llm_config=llm_config,
+            user_prompt_template=user_prompt_template,
+            options=LLMOptions(max_concurrent=50),
+        )
 
-            if result.error:
-                results.append({
-                    "article": article,
-                    "passed": False,
-                    "score": 0.0,
-                    "reasoning": result.error
-                })
-                continue
-
-            if output_type == "boolean":
-                passed = data.get("value") is True
-                score = float(data.get("confidence", 0.0) or 0.0)
-            elif output_type == "number":
-                raw_value = data.get("value")
-                score = float(raw_value) if raw_value is not None else 0.0
-                passed = score >= threshold
-            else:  # "text"
-                passed = data.get("value") is not None
-                score = float(data.get("confidence", 0.0) or 0.0)
-
-            results.append({
-                "article": article,
-                "passed": passed,
-                "score": score,
-                "reasoning": str(data.get("reasoning", "") or "")
-            })
-
-        return results
+        return [
+            {
+                "article": article_by_id[r.item_id],
+                "passed": r.passed,
+                "score": r.score,
+                "reasoning": r.reasoning if not r.error else f"ERROR: {r.error}",
+            }
+            for r in results
+            if r.item_id in article_by_id
+        ]
 
     async def categorize_articles(
         self,

@@ -751,7 +751,13 @@ export default function ArticleViewerModal({
                                 <div className="h-full overflow-y-auto p-6 space-y-4">
                                     {(() => {
                                         const e = article?.ai_enrichments;
-                                        const sections: { label: string; value: React.ReactNode }[] = [];
+                                        const sections: { label: string; score?: string | null; value: React.ReactNode }[] = [];
+
+                                        const formatScore = (v: unknown): string | null => {
+                                            if (v == null || v === '') return null;
+                                            const n = typeof v === 'number' ? v : parseFloat(String(v));
+                                            return Number.isFinite(n) ? n.toFixed(2) : String(v);
+                                        };
 
                                         // Article Summary
                                         sections.push({
@@ -759,13 +765,10 @@ export default function ArticleViewerModal({
                                             value: article?.ai_summary || e?.summary || null,
                                         });
 
-                                        // Relevance Score & Rationale
+                                        // Relevance — score in header, rationale in body
                                         sections.push({
-                                            label: 'Relevance Score',
-                                            value: article?.relevance_score != null ? String(article.relevance_score) : null,
-                                        });
-                                        sections.push({
-                                            label: 'Relevance Rationale',
+                                            label: 'Relevance',
+                                            score: formatScore(article?.relevance_score),
                                             value: article?.relevance_rationale || null,
                                         });
 
@@ -808,13 +811,10 @@ export default function ArticleViewerModal({
                                             value: e?.opinionated_summary || null,
                                         });
 
-                                        // Salience Score & Reason
+                                        // Salience — score in header, reason in body
                                         sections.push({
-                                            label: 'Salience Score',
-                                            value: e?.salience_score != null ? String(e.salience_score) : null,
-                                        });
-                                        sections.push({
-                                            label: 'Salience Reason',
+                                            label: 'Salience',
+                                            score: formatScore(e?.salience_score),
                                             value: e?.salience_reason || null,
                                         });
 
@@ -834,10 +834,15 @@ export default function ArticleViewerModal({
                                             sections.push({ label: 'Highlight Blurb', value: null });
                                         }
 
-                                        return sections.map(({ label, value }) => (
+                                        return sections.map(({ label, score, value }) => (
                                             <div key={label} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                                                <div className="bg-gray-50 dark:bg-gray-800 px-4 py-2">
+                                                <div className="bg-gray-50 dark:bg-gray-800 px-4 py-2 flex items-center justify-between gap-3">
                                                     <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{label}</h4>
+                                                    {score != null && (
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                                                            {score}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <div className="px-4 py-3">
                                                     {value ? (

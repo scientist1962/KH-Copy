@@ -41,7 +41,15 @@ from models import (
     RunType,
     PipelineExecution,
 )
-from schemas.research_stream import RetrievalConfig, PresentationConfig, BroadQuery, Category, EnrichmentConfig, ArticleAnalysisConfig, WebSourceConfig
+from schemas.research_stream import (
+    RetrievalConfig,
+    PresentationConfig,
+    BroadQuery,
+    Category,
+    EnrichmentConfig,
+    ArticleAnalysisConfig,
+    WebSourceConfig,
+)
 from schemas.canonical_types import CanonicalResearchArticle
 from schemas.llm import StageConfig, PipelineLLMConfig, get_stage_config, ModelConfig
 from services.pubmed_service import PubMedService
@@ -56,6 +64,8 @@ from services.report_article_association_service import ReportArticleAssociation
 from services.article_service import ArticleService
 from services.execution_service import ExecutionService
 from services.web_monitor_service import WebMonitorService
+
+MIN_HIGHLIGHT_SCORE = 0.7  # Minimum relevance score for an article to be included in the highlights section
 
 
 @dataclass
@@ -172,7 +182,9 @@ class PipelineService:
     # MODEL CONFIGURATION HELPERS
     # =========================================================================
 
-    def _get_llm_options(self, stage_config: StageConfig, on_progress: Optional[callable] = None) -> LLMOptions:
+    def _get_llm_options(
+        self, stage_config: StageConfig, on_progress: Optional[callable] = None
+    ) -> LLMOptions:
         """
         Create LLMOptions from a StageConfig.
 
@@ -268,18 +280,18 @@ class PipelineService:
         execution = await self.get_execution_by_id(execution_id)
 
         # Load stream for context (name, purpose, etc.)
-        stream = await self.research_stream_service.get_stream_by_id(execution.stream_id)
+        stream = await self.research_stream_service.get_stream_by_id(
+            execution.stream_id
+        )
 
         # Parse retrieval config from execution snapshot
         retrieval_config = RetrievalConfig.model_validate(execution.retrieval_config)
 
         has_broad_search = (
-            retrieval_config.broad_search
-            and retrieval_config.broad_search.queries
+            retrieval_config.broad_search and retrieval_config.broad_search.queries
         )
         has_web_sources = (
-            retrieval_config.web_sources
-            and retrieval_config.web_sources.sources
+            retrieval_config.web_sources and retrieval_config.web_sources.sources
         )
 
         if not has_broad_search and not has_web_sources:
@@ -293,7 +305,9 @@ class PipelineService:
         # Parse enrichment_config from execution snapshot
         enrichment_config = None
         if execution.enrichment_config:
-            enrichment_config = EnrichmentConfig.model_validate(execution.enrichment_config)
+            enrichment_config = EnrichmentConfig.model_validate(
+                execution.enrichment_config
+            )
 
         # Parse llm_config from execution snapshot
         llm_config = None
@@ -307,9 +321,13 @@ class PipelineService:
         article_analysis_config = None
         if execution.article_analysis_config:
             try:
-                article_analysis_config = ArticleAnalysisConfig.model_validate(execution.article_analysis_config)
+                article_analysis_config = ArticleAnalysisConfig.model_validate(
+                    execution.article_analysis_config
+                )
             except Exception as e:
-                logger.warning(f"Failed to parse article_analysis_config, skipping stance analysis: {e}")
+                logger.warning(
+                    f"Failed to parse article_analysis_config, skipping stance analysis: {e}"
+                )
 
         return PipelineContext(
             execution_id=execution_id,
@@ -320,7 +338,11 @@ class PipelineService:
             start_date=execution.start_date,
             end_date=execution.end_date,
             report_name=execution.report_name,
-            queries=retrieval_config.broad_search.queries if retrieval_config.broad_search else [],
+            queries=(
+                retrieval_config.broad_search.queries
+                if retrieval_config.broad_search
+                else []
+            ),
             categories=presentation_config.categories or [],
             presentation_config=presentation_config,
             enrichment_config=enrichment_config,
@@ -378,7 +400,7 @@ class PipelineService:
             start_date=start_date,
             end_date=end_date,
             report_name=report_name,
-            status=ExecutionStatus.RUNNING  # Worker ignores RUNNING executions
+            status=ExecutionStatus.RUNNING,  # Worker ignores RUNNING executions
         )
         await self.db.commit()
 
@@ -388,7 +410,7 @@ class PipelineService:
         yield PipelineStatus(
             "init",
             f"Execution {execution_id} created",
-            {"execution_id": execution_id, "stream_id": stream_id}
+            {"execution_id": execution_id, "stream_id": stream_id},
         )
 
         try:
@@ -402,7 +424,9 @@ class PipelineService:
 
         except Exception as e:
             # Mark as failed
-            logger.error(f"Direct pipeline execution {execution_id} failed: {e}", exc_info=True)
+            logger.error(
+                f"Direct pipeline execution {execution_id} failed: {e}", exc_info=True
+            )
             try:
                 await self.execution_service.mark_failed(execution_id, str(e))
                 await self.db.commit()
@@ -487,6 +511,210 @@ class PipelineService:
                 {"error": str(e), "error_type": type(e).__name__},
             )
             raise
+
+    async def regenerate_all_enrichments_for_report(
+        self, report_id: int
+    ) -> Dict[str, Any]:
+        """
+        Re-run every enrichment stage for a report whose retrieval/dedup/filter
+        already happened. Skips stages 1-4 (retrieval, dedup, filter, report
+        creation) since the report and its associations already exist; runs:
+
+            5. article summaries
+            6. stance analysis (if configured)
+            7. categorize
+            8. category summaries
+            9. executive summary
+            10. highlights chain (opinionated → salience → selection → blurbs)
+                — also writes highlights onto the report record
+
+        Stages run in dependency order. Each writes to the database before the
+        next runs, so downstream stages see fresh inputs.
+
+        Returns a dict summarizing what ran.
+        """
+        # Load the report and its associated execution
+        report = await self.report_service.get_report_by_id_internal(report_id)
+        if not report:
+            raise ValueError(f"Report {report_id} not found")
+        if not report.pipeline_execution_id:
+            raise ValueError(
+                f"Report {report_id} has no pipeline_execution_id; "
+                f"cannot regenerate enrichments without execution context."
+            )
+
+        ctx = await self._load_execution_context(report.pipeline_execution_id)
+        ctx.report = report
+
+        summary: Dict[str, Any] = {
+            "report_id": report_id,
+            "stages": [],
+        }
+
+        # Stage 5: article summaries
+        async for _ in self._stage_generate_article_summaries(ctx):
+            pass
+        summary["stages"].append("article_summaries")
+
+        # Stage 6: stance analysis (skipped if not configured)
+        async for _ in self._stage_stance_analysis(ctx):
+            pass
+        summary["stages"].append("stance_analysis")
+
+        # Stage 7: categorize
+        async for _ in self._stage_categorize(ctx):
+            pass
+        summary["categorized_count"] = ctx.categorized_count
+        summary["stages"].append("categorize")
+
+        # Stage 8: category summaries
+        async for _ in self._stage_generate_category_summaries(ctx):
+            pass
+        summary["category_summaries_count"] = len(ctx.category_summaries or {})
+        summary["stages"].append("category_summaries")
+
+        # Stage 9: executive summary
+        async for _ in self._stage_generate_executive_summary(ctx):
+            pass
+        summary["stages"].append("executive_summary")
+
+        # Stage 10: highlights chain — writes both per-article enrichments
+        # (opinionated_summary, salience_score, highlight_blurb) AND the
+        # report.enrichments["highlights"] record
+        highlights_summary = await self._regenerate_highlights_chain(report)
+        summary["highlights"] = highlights_summary
+        summary["stages"].append("highlights")
+
+        return summary
+
+    async def _regenerate_highlights_chain(
+        self, report: "Report"
+    ) -> Dict[str, Any]:
+        """
+        The highlights chain extracted from the regenerate_highlights endpoint:
+        opinionated summaries -> salience scores -> top-N selection ->
+        highlight blurbs -> write highlights onto the report record.
+
+        This is the single source of truth for the chain; the curation
+        endpoint and the regenerate-all orchestrator both call it.
+        """
+        from utils.date_utils import format_pub_date
+
+        # Pull stream + config (mirroring the existing endpoint's setup)
+        if report.pipeline_execution_id:
+            execution = await self.get_execution_by_id(report.pipeline_execution_id)
+            stream = await self.research_stream_service.get_stream_by_id(
+                execution.stream_id
+            )
+            raw_enrichment = execution.enrichment_config
+        else:
+            stream = None
+            raw_enrichment = None
+
+        enrichment_config = None
+        if raw_enrichment:
+            if isinstance(raw_enrichment, dict):
+                enrichment_config = EnrichmentConfig(**raw_enrichment)
+            elif hasattr(raw_enrichment, "prompts"):
+                enrichment_config = raw_enrichment
+
+        associations = await self.association_service.get_visible_for_report(
+            report.report_id
+        )
+
+        # Step 1: opinionated summaries
+        op_items = self.summary_service.build_opinionated_summary_items(associations)
+        opinionated_count = 0
+        if op_items:
+            op_results = await self.summary_service.generate(
+                "opinionated_summary",
+                items=op_items, enrichment_config=enrichment_config
+            )
+            id_to_assoc = {a.article.article_id: a for a in associations if a.article}
+            op_updates = []
+            for i, result in enumerate(op_results):
+                if result.ok and result.data:
+                    aid = op_items[i].get("id")
+                    assoc = id_to_assoc.get(aid)
+                    if assoc:
+                        op_updates.append((assoc, "opinionated_summary", result.data))
+            if op_updates:
+                opinionated_count = await self.association_service.bulk_update_ai_enrichments_from_pipeline(op_updates)
+
+        # Step 2: salience scores (re-fetch to see opinionated updates)
+        associations = await self.association_service.get_visible_for_report(report.report_id)
+        sal_items = self.summary_service.build_salience_items(associations)
+        salience_count = 0
+        if sal_items:
+            sal_results = await self.summary_service.generate(
+                "salience_score",
+                items=sal_items, enrichment_config=enrichment_config
+            )
+            associations = await self.association_service.get_visible_for_report(report.report_id)
+            id_to_assoc = {a.article.article_id: a for a in associations if a.article}
+            sal_updates = []
+            for i, result in enumerate(sal_results):
+                if result.ok and isinstance(result.data, dict):
+                    aid = sal_items[i].get("id")
+                    assoc = id_to_assoc.get(aid)
+                    if assoc:
+                        sal_updates.append((assoc, "salience_score", result.data.get("score", 0)))
+                        sal_updates.append((assoc, "salience_reason", result.data.get("reason", "")))
+            if sal_updates:
+                salience_count = await self.association_service.bulk_update_ai_enrichments_from_pipeline(sal_updates)
+
+        # Step 3: top-N selection
+        associations = await self.association_service.get_visible_for_report(report.report_id)
+        selected = self._select_highlight_articles(associations)
+
+        # Step 4: blurbs + report record update
+        highlights = []
+        if selected:
+            blurb_items = self.summary_service.build_highlight_blurb_items(selected)
+            blurb_results = []
+            if blurb_items:
+                blurb_results = await self.summary_service.generate(
+                    "highlight_blurb",
+                    items=blurb_items, enrichment_config=enrichment_config
+                )
+            for i, assoc in enumerate(selected):
+                article = assoc.article
+                blurb = (
+                    blurb_results[i].data
+                    if i < len(blurb_results) and blurb_results[i].ok
+                    and isinstance(blurb_results[i].data, dict)
+                    else None
+                )
+                authors = article.authors or []
+                first_author = ""
+                if isinstance(authors, list) and authors:
+                    first = authors[0]
+                    first_author = first.split(",")[0].split()[0] if isinstance(first, str) else ""
+                highlights.append({
+                    "article_id": article.article_id,
+                    "pmid": article.pmid,
+                    "headline": blurb["headline"] if blurb else article.title[:60],
+                    "takeaway": blurb["takeaway"] if blurb else "",
+                    "article_ref": {
+                        "first_author": first_author,
+                        "title": article.title,
+                        "journal": article.journal or "",
+                        "pub_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "",
+                    },
+                    "salience_score": (assoc.ai_enrichments or {}).get("salience_score", 0),
+                    "category_id": (assoc.presentation_categories or [None])[0],
+                })
+
+        # Persist highlights onto the report record
+        await self.db.refresh(report)
+        self.report_service.update_enrichment(report, "highlights", highlights)
+        await self.db.commit()
+
+        return {
+            "highlights_count": len(highlights),
+            "opinionated_count": opinionated_count,
+            "salience_count": salience_count,
+        }
 
     # =========================================================================
     # PIPELINE STAGES
@@ -613,12 +841,18 @@ class PipelineService:
                 articles = await self.wip_article_service.get_for_filtering(
                     ctx.execution_id, query.query_id
                 )
-                count = await self.wip_article_service.bulk_update_filter_bypassed(articles)
+                count = await self.wip_article_service.bulk_update_filter_bypassed(
+                    articles
+                )
 
                 yield PipelineStatus(
                     "filter",
                     f"Filter disabled - {count} articles auto-passed",
-                    {"query_id": query.query_id, "filtered": False, "auto_passed": count},
+                    {
+                        "query_id": query.query_id,
+                        "filtered": False,
+                        "auto_passed": count,
+                    },
                 )
                 continue
 
@@ -633,6 +867,7 @@ class PipelineService:
                     retrieval_unit_id=q.query_id,
                     filter_criteria=q.semantic_filter.criteria,
                     threshold=q.semantic_filter.threshold,
+                    user_prompt_template=q.semantic_filter.user_prompt_template,
                     stage_config=cfg,
                     on_progress=on_progress,
                 ),
@@ -647,7 +882,11 @@ class PipelineService:
                     yield status
 
             passed, rejected, errors = result
-            ctx.filter_stats[query.query_id] = {"passed": passed, "rejected": rejected, "errors": errors}
+            ctx.filter_stats[query.query_id] = {
+                "passed": passed,
+                "rejected": rejected,
+                "errors": errors,
+            }
 
             yield PipelineStatus(
                 "filter",
@@ -665,7 +904,7 @@ class PipelineService:
         yield PipelineStatus(
             "filter",
             f"Semantic filtering complete. {ctx.included_count} articles marked for inclusion.",
-            {"stats": ctx.filter_stats, "included": ctx.included_count}
+            {"stats": ctx.filter_stats, "included": ctx.included_count},
         )
 
     async def _stage_deduplicate(
@@ -675,7 +914,10 @@ class PipelineService:
         Stage: Deduplicate globally (runs before semantic filtering).
         Commits: Duplicate flags on WipArticles.
         """
-        yield PipelineStatus("dedup_global", "Deduplicating against previous reports and within execution...")
+        yield PipelineStatus(
+            "dedup_global",
+            "Deduplicating against previous reports and within execution...",
+        )
 
         historical_dupes, execution_dupes = await self._deduplicate_globally(
             ctx.research_stream_id, ctx.execution_id
@@ -688,7 +930,11 @@ class PipelineService:
         yield PipelineStatus(
             "dedup_global",
             f"Found {ctx.global_duplicates} duplicates ({historical_dupes} from previous reports, {execution_dupes} within execution)",
-            {"duplicates": ctx.global_duplicates, "historical": historical_dupes, "within_execution": execution_dupes},
+            {
+                "duplicates": ctx.global_duplicates,
+                "historical": historical_dupes,
+                "within_execution": execution_dupes,
+            },
         )
 
     async def _stage_categorize(
@@ -804,13 +1050,16 @@ class PipelineService:
             return 0
 
         # BUILD ITEMS: Use shared helper
-        items = self.summary_service.build_article_summary_items(articles_to_summarize, stream)
+        items = self.summary_service.build_article_summary_items(
+            articles_to_summarize, stream
+        )
 
         if not items:
             return 0
 
         # GENERATE: Call summary service
-        results = await self.summary_service.generate("article_summary",
+        results = await self.summary_service.generate(
+            "article_summary",
             items=items,
             enrichment_config=enrichment_config,
             model_config=stage_config,
@@ -827,8 +1076,10 @@ class PipelineService:
 
         # Write to associations and commit
         if association_updates:
-            return await self.association_service.bulk_update_ai_summaries_from_pipeline(
-                association_updates
+            return (
+                await self.association_service.bulk_update_ai_summaries_from_pipeline(
+                    association_updates
+                )
             )
         return 0
 
@@ -842,7 +1093,10 @@ class PipelineService:
         Only runs if article_analysis_config is configured with a stance_analysis_prompt.
         """
         # Check if stance analysis is configured
-        if not ctx.article_analysis_config or not ctx.article_analysis_config.stance_analysis_prompt:
+        if (
+            not ctx.article_analysis_config
+            or not ctx.article_analysis_config.stance_analysis_prompt
+        ):
             yield PipelineStatus(
                 "stance_analysis",
                 "Stance analysis not configured - skipping",
@@ -856,7 +1110,9 @@ class PipelineService:
         stage_config = get_stage_config(ctx.llm_config, "stance_analysis")
 
         # Convert PromptTemplate to dict for the analysis function
-        stance_prompt_dict = ctx.article_analysis_config.stance_analysis_prompt.model_dump()
+        stance_prompt_dict = (
+            ctx.article_analysis_config.stance_analysis_prompt.model_dump()
+        )
 
         # Stream progress while analyzing
         result = None
@@ -908,7 +1164,10 @@ class PipelineService:
         Returns:
             Tuple of (analyzed_count, error_count)
         """
-        from services.article_analysis_service import analyze_article_stance, build_stance_item
+        from services.article_analysis_service import (
+            analyze_article_stance,
+            build_stance_item,
+        )
 
         # RETRIEVE: Get associations with articles
         associations = await self.association_service.get_visible_for_report(report_id)
@@ -923,7 +1182,9 @@ class PipelineService:
 
         # BUILD ITEMS: Use shared helper
         items = [
-            build_stance_item(stream, assoc.article, assoc.get_enrichment("article_summary"))
+            build_stance_item(
+                stream, assoc.article, assoc.get_enrichment("article_summary")
+            )
             for assoc in articles_to_analyze
         ]
 
@@ -962,7 +1223,10 @@ class PipelineService:
         Stage: Generate category summaries.
         Commits: Category summaries to report enrichments.
         """
-        yield PipelineStatus("category_summaries", f"Generating summaries for {len(ctx.categories)} categories...")
+        yield PipelineStatus(
+            "category_summaries",
+            f"Generating summaries for {len(ctx.categories)} categories...",
+        )
 
         # Get configuration for category summary stage
         stage_config = get_stage_config(ctx.llm_config, "category_summary")
@@ -972,11 +1236,15 @@ class PipelineService:
             ctx.category_summaries = {}
             yield PipelineStatus("category_summaries", "No report available", {})
             return
-        associations = await self.association_service.get_visible_for_report(ctx.report.report_id)
+        associations = await self.association_service.get_visible_for_report(
+            ctx.report.report_id
+        )
 
         if not associations:
             ctx.category_summaries = {}
-            yield PipelineStatus("category_summaries", "No articles to summarize", {"categories": 0})
+            yield PipelineStatus(
+                "category_summaries", "No articles to summarize", {"categories": 0}
+            )
             return
 
         # BUILD ITEMS: Use shared helper
@@ -988,11 +1256,14 @@ class PipelineService:
 
         if not items:
             ctx.category_summaries = {}
-            yield PipelineStatus("category_summaries", "No categories with articles", {"categories": 0})
+            yield PipelineStatus(
+                "category_summaries", "No categories with articles", {"categories": 0}
+            )
             return
 
         # GENERATE: Call summary service
-        results = await self.summary_service.generate("category_summary",
+        results = await self.summary_service.generate(
+            "category_summary",
             items=items,
             enrichment_config=ctx.enrichment_config,
             model_config=stage_config,
@@ -1006,7 +1277,9 @@ class PipelineService:
             if result.ok and result.data:
                 ctx.category_summaries[cat_id] = result.data
             else:
-                ctx.category_summaries[cat_id] = f"Error generating summary: {result.error}"
+                ctx.category_summaries[cat_id] = (
+                    f"Error generating summary: {result.error}"
+                )
 
         # WRITE: Save category summaries to report
         if ctx.report:
@@ -1016,7 +1289,9 @@ class PipelineService:
             )
             await self.db.commit()
 
-        logger.info(f"Generated {len(ctx.category_summaries)} category summaries for report {ctx.report.report_id}")
+        logger.info(
+            f"Generated {len(ctx.category_summaries)} category summaries for report {ctx.report.report_id}"
+        )
 
         yield PipelineStatus(
             "category_summaries",
@@ -1037,7 +1312,9 @@ class PipelineService:
 
         Inputs: stance_analysis + relevance_rationale (from earlier stages).
         """
-        yield PipelineStatus("opinionated_summaries", "Generating opinionated summaries...")
+        yield PipelineStatus(
+            "opinionated_summaries", "Generating opinionated summaries..."
+        )
 
         stage_config = get_stage_config(ctx.llm_config, "opinionated_summary")
 
@@ -1078,7 +1355,8 @@ class PipelineService:
         if not items:
             return 0
 
-        results = await self.summary_service.generate("opinionated_summary",
+        results = await self.summary_service.generate(
+            "opinionated_summary",
             items=items,
             enrichment_config=enrichment_config,
             model_config=stage_config,
@@ -1096,7 +1374,11 @@ class PipelineService:
                     updates.append((assoc, "opinionated_summary", result.data))
 
         if updates:
-            return await self.association_service.bulk_update_ai_enrichments_from_pipeline(updates)
+            return (
+                await self.association_service.bulk_update_ai_enrichments_from_pipeline(
+                    updates
+                )
+            )
         return 0
 
     async def _stage_salience_scoring(
@@ -1149,7 +1431,8 @@ class PipelineService:
         if not items:
             return 0
 
-        results = await self.summary_service.generate("salience_score",
+        results = await self.summary_service.generate(
+            "salience_score",
             items=items,
             enrichment_config=enrichment_config,
             model_config=stage_config,
@@ -1163,11 +1446,19 @@ class PipelineService:
                 article_id = items[i].get("id")
                 assoc = id_to_assoc.get(article_id)
                 if assoc:
-                    updates.append((assoc, "salience_score", result.data.get("score", 0)))
-                    updates.append((assoc, "salience_reason", result.data.get("reason", "")))
+                    updates.append(
+                        (assoc, "salience_score", result.data.get("score", 0))
+                    )
+                    updates.append(
+                        (assoc, "salience_reason", result.data.get("reason", ""))
+                    )
 
         if updates:
-            return await self.association_service.bulk_update_ai_enrichments_from_pipeline(updates)
+            return (
+                await self.association_service.bulk_update_ai_enrichments_from_pipeline(
+                    updates
+                )
+            )
         return 0
 
     async def _stage_generate_highlights(
@@ -1184,16 +1475,22 @@ class PipelineService:
             yield PipelineStatus("highlights", "No report available", {})
             return
 
-        yield PipelineStatus("highlights", "Selecting top articles and generating highlights...")
+        yield PipelineStatus(
+            "highlights", "Selecting top articles and generating highlights..."
+        )
 
         # RETRIEVE
-        associations = await self.association_service.get_visible_for_report(ctx.report.report_id)
+        associations = await self.association_service.get_visible_for_report(
+            ctx.report.report_id
+        )
 
         # STEP A: Algorithmic selection
         selected = self._select_highlight_articles(associations)
 
         if not selected:
-            yield PipelineStatus("highlights", "No articles qualified for highlights", {"count": 0})
+            yield PipelineStatus(
+                "highlights", "No articles qualified for highlights", {"count": 0}
+            )
             return
 
         yield PipelineStatus(
@@ -1207,7 +1504,8 @@ class PipelineService:
         items = self.summary_service.build_highlight_blurb_items(selected)
 
         if items:
-            results = await self.summary_service.generate("highlight_blurb",
+            results = await self.summary_service.generate(
+                "highlight_blurb",
                 items=items,
                 enrichment_config=ctx.enrichment_config,
                 model_config=stage_config,
@@ -1217,17 +1515,26 @@ class PipelineService:
 
         # BUILD HIGHLIGHTS
         from utils.date_utils import format_pub_date
+
         highlights = []
         for i, assoc in enumerate(selected):
             article = assoc.article
-            blurb = results[i].data if i < len(results) and results[i].ok and isinstance(results[i].data, dict) else None
+            blurb = (
+                results[i].data
+                if i < len(results)
+                and results[i].ok
+                and isinstance(results[i].data, dict)
+                else None
+            )
 
             # First author surname
             authors = article.authors or []
             first_author = ""
             if isinstance(authors, list) and authors:
                 first = authors[0]
-                first_author = first.split(",")[0].split()[0] if isinstance(first, str) else ""
+                first_author = (
+                    first.split(",")[0].split()[0] if isinstance(first, str) else ""
+                )
 
             highlight = {
                 "article_id": article.article_id,
@@ -1238,7 +1545,10 @@ class PipelineService:
                     "first_author": first_author,
                     "title": article.title,
                     "journal": article.journal or "",
-                    "pub_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "",
+                    "pub_date": format_pub_date(
+                        article.pub_year, article.pub_month, article.pub_day
+                    )
+                    or "",
                 },
                 "salience_score": (assoc.ai_enrichments or {}).get("salience_score", 0),
                 "category_id": (assoc.presentation_categories or [None])[0],
@@ -1255,7 +1565,10 @@ class PipelineService:
         yield PipelineStatus(
             "highlights",
             f"Generated {len(highlights)} highlights",
-            {"count": len(highlights), "headlines": [h["headline"] for h in highlights]},
+            {
+                "count": len(highlights),
+                "headlines": [h["headline"] for h in highlights],
+            },
         )
 
     def _select_highlight_articles(
@@ -1279,11 +1592,14 @@ class PipelineService:
             if not article:
                 continue
             # Relevance gate
-            if (assoc.relevance_score or 0) < 0.7:
+            if (assoc.relevance_score or 0) < MIN_HIGHLIGHT_SCORE:  # 0.7:
                 continue
             # Skip corrections/errata
             title_lower = (article.title or "").lower()
-            if any(title_lower.startswith(w) for w in ["correction:", "retraction:", "erratum:", "corrigendum:"]):
+            if any(
+                title_lower.startswith(w)
+                for w in ["correction:", "retraction:", "erratum:", "corrigendum:"]
+            ):
                 continue
             salience = (assoc.ai_enrichments or {}).get("salience_score", 0)
             candidates.append((assoc, salience))
@@ -1326,7 +1642,9 @@ class PipelineService:
             ctx.executive_summary = "No report available for executive summary."
             yield PipelineStatus("executive_summary", "No report available", {})
             return
-        associations = await self.association_service.get_visible_for_report(ctx.report.report_id)
+        associations = await self.association_service.get_visible_for_report(
+            ctx.report.report_id
+        )
 
         if not associations:
             ctx.executive_summary = "No articles in this report."
@@ -1342,7 +1660,8 @@ class PipelineService:
         )
 
         # GENERATE: Call summary service (single item)
-        result = await self.summary_service.generate("executive_summary",
+        result = await self.summary_service.generate(
+            "executive_summary",
             items=item,
             enrichment_config=ctx.enrichment_config,
             model_config=stage_config,
@@ -1351,13 +1670,18 @@ class PipelineService:
         if result.ok and result.data:
             ctx.executive_summary = result.data
         else:
-            ctx.executive_summary = f"Error generating executive summary: {result.error}"
+            ctx.executive_summary = (
+                f"Error generating executive summary: {result.error}"
+            )
 
         # WRITE: Save executive summary to report and set original_enrichments
         if ctx.report:
             await self.db.refresh(ctx.report)
             self.report_service.update_enrichment(
-                ctx.report, "executive_summary", ctx.executive_summary, set_original=True
+                ctx.report,
+                "executive_summary",
+                ctx.executive_summary,
+                set_original=True,
             )
             await self.db.commit()
 
@@ -1432,7 +1756,9 @@ class PipelineService:
         elif ctx.start_date and ctx.end_date:
             start_dt = datetime.strptime(ctx.start_date, "%Y-%m-%d")
             end_dt = datetime.strptime(ctx.end_date, "%Y-%m-%d")
-            final_report_name = f"{start_dt.strftime('%b %d')} - {end_dt.strftime('%b %d')}"
+            final_report_name = (
+                f"{start_dt.strftime('%b %d')} - {end_dt.strftime('%b %d')}"
+            )
         else:
             final_report_name = report_date_obj.strftime("%Y.%m.%d")
 
@@ -1454,7 +1780,9 @@ class PipelineService:
         report.original_enrichments = enrichments.copy()
 
         # Get only INCLUDED articles (included_in_report=True)
-        wip_articles = await self.wip_article_service.get_included_articles(ctx.execution_id)
+        wip_articles = await self.wip_article_service.get_included_articles(
+            ctx.execution_id
+        )
 
         # Create Article records and build association items
         association_items = []
@@ -1463,13 +1791,15 @@ class PipelineService:
             article = await self.article_service.find_or_create_from_wip(wip_article)
 
             # Build item for bulk_create - categories and summaries populated in later stages
-            association_items.append({
-                "article_id": article.article_id,
-                "wip_article_id": wip_article.id,
-                "ranking": idx + 1,
-                "relevance_score": wip_article.filter_score,
-                "relevance_rationale": wip_article.filter_score_reason,
-            })
+            association_items.append(
+                {
+                    "article_id": article.article_id,
+                    "wip_article_id": wip_article.id,
+                    "ranking": idx + 1,
+                    "relevance_score": wip_article.filter_score,
+                    "relevance_rationale": wip_article.filter_score_reason,
+                }
+            )
 
         # Bulk create associations
         await self.association_service.bulk_create(report.report_id, association_items)
@@ -1611,12 +1941,14 @@ class PipelineService:
                 )
             else:
                 # Site agent path
-                articles, updated_site_memo = await self.web_monitor_service.run_site_agent(
-                    source=web_source,
-                    since_date=start_date,
-                    max_items=max_items,
-                    db=self.db,
-                    user_id=ctx.user_id if ctx else 0,
+                articles, updated_site_memo = (
+                    await self.web_monitor_service.run_site_agent(
+                        source=web_source,
+                        since_date=start_date,
+                        max_items=max_items,
+                        db=self.db,
+                        user_id=ctx.user_id if ctx else 0,
+                    )
                 )
         except Exception as e:
             logger.error(
@@ -1661,7 +1993,9 @@ class PipelineService:
             )
             raise
 
-        logger.info(f"Stored {count} web source articles for execution_id={execution_id}")
+        logger.info(
+            f"Stored {count} web source articles for execution_id={execution_id}"
+        )
         return count
 
     async def _write_back_site_memo(
@@ -1672,9 +2006,13 @@ class PipelineService:
     ) -> None:
         """Write site_memo back to the stream's retrieval_config."""
         try:
-            stream = await self.research_stream_service.get_stream_by_id(ctx.research_stream_id)
+            stream = await self.research_stream_service.get_stream_by_id(
+                ctx.research_stream_id
+            )
             retrieval_config = stream.retrieval_config
-            if isinstance(retrieval_config, dict) and retrieval_config.get("web_sources"):
+            if isinstance(retrieval_config, dict) and retrieval_config.get(
+                "web_sources"
+            ):
                 for ws in retrieval_config["web_sources"].get("sources", []):
                     if ws.get("source_id") == web_source_id:
                         ws["site_memo"] = site_memo
@@ -1694,6 +2032,7 @@ class PipelineService:
             return self._web_monitor_source_id_cache
 
         from models import InformationSource as InformationSourceModel
+
         result = await self.db.execute(
             select(InformationSourceModel.source_id).where(
                 InformationSourceModel.source_name == "Web Monitor"
@@ -1715,6 +2054,7 @@ class PipelineService:
         filter_criteria: str,
         threshold: float,
         stage_config: StageConfig,
+        user_prompt_template: Optional[str] = None,
         on_progress: Optional[callable] = None,
     ) -> Tuple[int, int, int]:
         """
@@ -1746,39 +2086,27 @@ class PipelineService:
             f"Filtering {len(articles)} articles for retrieval_unit_id={retrieval_unit_id}, threshold={threshold}"
         )
 
-        # Prompt template for semantic filtering
-        # filter_criteria is embedded directly; item fields use {field} placeholders
-        prompt_template = f"""## Article
-Title: {{title}}
-Abstract: {{abstract}}
-AI Summary: {{summary}}
-Journal: {{journal}}
-Authors: {{authors}}
-
-## Task
-{filter_criteria}
-
-Score from {{min_value}} to {{max_value}}."""
-
         # Build evaluation items from WipArticles
         items, article_map = self.wip_article_service.build_filter_eval_items(articles)
 
-        # Use AIEvaluationService score to get relevance scores
-        results = await self.eval_service.score(
+        # Delegate prompt construction + scoring to the shared semantic filter
+        # primitive so production and the testing endpoint stay in lockstep.
+        from services.semantic_filter_service import apply_semantic_filter
+        results = await apply_semantic_filter(
             items=items,
-            prompt_template=prompt_template,
-            min_value=0.0,
-            max_value=1.0,
-            include_reasoning=True,
-            model_config=stage_config,
+            filter_criteria=filter_criteria,
+            threshold=threshold,
+            eval_service=self.eval_service,
+            llm_config=stage_config,
+            user_prompt_template=user_prompt_template,
             options=self._get_llm_options(stage_config, on_progress),
         )
 
-        # Update database with results and commit
-        passed, rejected, errors = await self.wip_article_service.bulk_update_filter_results(
-            results=results,
-            article_map=article_map,
-            threshold=threshold
+        # Persist scored results onto WIP rows
+        passed, rejected, errors = (
+            await self.wip_article_service.bulk_update_filter_results(
+                results=results, article_map=article_map
+            )
         )
 
         logger.info(
@@ -1808,8 +2136,7 @@ Score from {{min_value}} to {{max_value}}."""
 
         # 1. Historical deduplication: Single SQL join to find matches
         historical_matches = await self.association_service.find_historical_duplicates(
-            stream_id=research_stream_id,
-            execution_id=execution_id
+            stream_id=research_stream_id, execution_id=execution_id
         )
 
         # Track historical duplicate IDs to skip in within-execution check
@@ -1908,7 +2235,9 @@ Score from {{min_value}} to {{max_value}}."""
         categories_desc = self.categorization_service.prepare_category_definitions(
             presentation_config.categories
         )
-        categories_json = self.categorization_service.format_categories_json(categories_desc)
+        categories_json = self.categorization_service.format_categories_json(
+            categories_desc
+        )
 
         # Build items list for categorization service
         # Track associations by index since we process results in order
@@ -1917,22 +2246,34 @@ Score from {{min_value}} to {{max_value}}."""
         for assoc in associations:
             article = assoc.article
             if article:
-                items.append({
-                    "title": article.title or "Untitled",
-                    "abstract": article.abstract or "",
-                    "ai_summary": assoc.get_enrichment("article_summary") or "",  # Use AI summary if available
-                    "journal": article.journal or "Unknown",
-                    "publication_date": format_pub_date(article.pub_year, article.pub_month, article.pub_day) or "Unknown",
-                    "categories_json": categories_json,
-                })
+                items.append(
+                    {
+                        "title": article.title or "Untitled",
+                        "abstract": article.abstract or "",
+                        "ai_summary": assoc.get_enrichment("article_summary")
+                        or "",  # Use AI summary if available
+                        "journal": article.journal or "Unknown",
+                        "publication_date": format_pub_date(
+                            article.pub_year, article.pub_month, article.pub_day
+                        )
+                        or "Unknown",
+                        "categories_json": categories_json,
+                    }
+                )
                 valid_associations.append(assoc)
 
         if not items:
-            logger.info(f"No articles with data to categorize for report_id={report_id}")
+            logger.info(
+                f"No articles with data to categorize for report_id={report_id}"
+            )
             return 0, 0
 
         # Get custom categorization prompt if configured
-        custom_prompt = presentation_config.categorization_prompt if hasattr(presentation_config, 'categorization_prompt') else None
+        custom_prompt = (
+            presentation_config.categorization_prompt
+            if hasattr(presentation_config, "categorization_prompt")
+            else None
+        )
 
         # Call categorization service
         results = await self.categorization_service.categorize(
@@ -1956,11 +2297,12 @@ Score from {{min_value}} to {{max_value}}."""
                 association_results.append((assoc, None))
 
         # Update associations with results and commit
-        categorized = await self.association_service.bulk_update_categories_from_pipeline(
-            association_results
+        categorized = (
+            await self.association_service.bulk_update_categories_from_pipeline(
+                association_results
+            )
         )
         logger.info(
             f"Categorization complete: {categorized} articles categorized, {error_count} errors"
         )
         return categorized, error_count
-

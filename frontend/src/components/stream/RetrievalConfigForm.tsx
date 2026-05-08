@@ -177,66 +177,15 @@ export default function RetrievalConfigForm({
                                     />
                                 </div>
 
-                                {/* Semantic Filter */}
-                                <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
-                                    <div className="flex items-center justify-between mb-2 flex-shrink-0">
-                                        <h5 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            Semantic Filter
-                                        </h5>
-                                        <label className="flex items-center space-x-2">
-                                            <input
-                                                type="checkbox"
-                                                checked={query.semantic_filter.enabled}
-                                                onChange={(e) => updateBroadQuery(index, 'semantic_filter', {
-                                                    ...query.semantic_filter,
-                                                    enabled: e.target.checked
-                                                })}
-                                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                            />
-                                            <span className="text-sm text-gray-700 dark:text-gray-300">Enabled</span>
-                                        </label>
-                                    </div>
-
-                                    {query.semantic_filter.enabled && (
-                                        <div>
-                                            <div className="mb-3">
-                                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                                    Filter Criteria
-                                                </label>
-                                                <textarea
-                                                    placeholder="Describe what makes an article relevant. Be specific about what to include and exclude."
-                                                    value={query.semantic_filter.criteria}
-                                                    onChange={(e) => updateBroadQuery(index, 'semantic_filter', {
-                                                        ...query.semantic_filter,
-                                                        criteria: e.target.value
-                                                    })}
-                                                    className="w-full min-h-[120px] px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm resize-y"
-                                                />
-                                            </div>
-
-                                            <div>
-                                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                                    Confidence Threshold
-                                                </label>
-                                                <div className="flex items-center gap-3">
-                                                    <input
-                                                        type="range"
-                                                        min="0"
-                                                        max="1"
-                                                        step="0.05"
-                                                        value={query.semantic_filter.threshold}
-                                                        onChange={(e) => updateBroadQuery(index, 'semantic_filter', {
-                                                            ...query.semantic_filter,
-                                                            threshold: parseFloat(e.target.value)
-                                                        })}
-                                                        className="flex-1"
-                                                    />
-                                                    <span className="text-sm font-medium text-gray-900 dark:text-white w-12 text-right">
-                                                        {query.semantic_filter.threshold.toFixed(2)}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
+                                {/* Semantic filter for this query is edited in the Filter stage of the pipeline. */}
+                                <div className="border-t border-gray-200 dark:border-gray-700 pt-3 text-xs text-gray-500 dark:text-gray-400">
+                                    Semantic filter for this query is configured in the
+                                    <span className="font-medium text-gray-700 dark:text-gray-300"> Filter </span>
+                                    stage of the pipeline.
+                                    {query.semantic_filter.enabled ? (
+                                        <span> Currently <span className="text-green-600 dark:text-green-400 font-medium">enabled</span> with threshold <span className="font-mono">{query.semantic_filter.threshold.toFixed(2)}</span>.</span>
+                                    ) : (
+                                        <span> Currently <span className="text-gray-500 font-medium">disabled</span>.</span>
                                     )}
                                 </div>
                             </div>
