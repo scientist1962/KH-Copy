@@ -54,6 +54,8 @@ export interface FilterResponse {
     count: number;
     passed: number;
     failed: number;
+    rendered_system_prompt?: string | null;
+    rendered_user_prompt?: string | null;
 }
 
 export interface FetchPmidsRequest {

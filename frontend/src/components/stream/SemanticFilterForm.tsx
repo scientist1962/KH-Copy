@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { ClipboardDocumentIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, ChevronUpIcon, BeakerIcon } from '@heroicons/react/24/outline';
+import { ClipboardDocumentIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, ChevronUpIcon, BeakerIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, TrashIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { RetrievalConfig, SemanticFilter, ResearchStream, Report } from '../../types';
 import { promptTestingApi, SlugInfo } from '../../lib/api/promptTestingApi';
 import { retrievalTestingApi, FilterResultItem } from '../../lib/api/retrievalTestingApi';
@@ -34,6 +34,19 @@ interface CompareRow {
     original_score: number | null;
     original_reason: string | null;
     new_result: FilterResultItem | null;
+}
+
+interface FilterTestRun {
+    id: number;
+    timestamp: Date;
+    articleId: number;
+    articleTitle: string;
+    articlePmid: string | null;
+    prompt: { system_prompt: string; user_prompt_template: string };
+    rendered_system_prompt: string;
+    rendered_user_prompt: string;
+    new: { passed: boolean; score: number; reasoning: string };
+    original: { passed: boolean | null; score: number | null; reasoning: string | null };
 }
 
 const PROMPT_TYPE = 'semantic_filter';
@@ -75,11 +88,27 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
     const [selectedReportId, setSelectedReportId] = useState<number | null>(null);
     const [wipForQuery, setWipForQuery] = useState<WipArticleAnalytics[]>([]);
     const [loadingWip, setLoadingWip] = useState(false);
-    const [selectedWipId, setSelectedWipId] = useState<number | 'all'>('all');
-    const [testRows, setTestRows] = useState<CompareRow[]>([]);
+    const [selectedWipId, setSelectedWipId] = useState<number | null>(null);
     const [testing, setTesting] = useState(false);
     const [testError, setTestError] = useState<string | null>(null);
-    const [lastSummary, setLastSummary] = useState<string | null>(null);
+
+    // History of single-article test runs, keyed by query_id so switching queries preserves per-query history
+    const [historyByQuery, setHistoryByQuery] = useState<Record<string, FilterTestRun[]>>({});
+    const [historyIndexByQuery, setHistoryIndexByQuery] = useState<Record<string, number>>({});
+    const [nextRunId, setNextRunId] = useState(1);
+
+    // Maximize toggle — fills the viewport like synthesize's editor does
+    const [isMaximized, setIsMaximized] = useState(false);
+
+    // Right-side results pane mode — same pattern as synthesize editor
+    const [resultsPaneMode, setResultsPaneMode] = useState<'collapsed' | 'side' | 'full'>('collapsed');
+
+    // Bulk-test modal state ("Test on entire report")
+    const [bulkModalOpen, setBulkModalOpen] = useState(false);
+    const [bulkRunning, setBulkRunning] = useState(false);
+    const [bulkRows, setBulkRows] = useState<CompareRow[]>([]);
+    const [bulkSummary, setBulkSummary] = useState<string | null>(null);
+    const [bulkError, setBulkError] = useState<string | null>(null);
 
     // Load recent reports for the stream when test panel opens
     useEffect(() => {
@@ -110,11 +139,8 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                     w => w.retrieval_group_id === selectedQueryId
                 );
                 setWipForQuery(filtered);
-                // Default to "all" — user can drill into a specific article from the dropdown
-                setSelectedWipId('all');
-                // Clear stale results
-                setTestRows([]);
-                setLastSummary(null);
+                // Default to first article — user must pick one to run a test
+                setSelectedWipId(filtered[0]?.id ?? null);
                 setTestError(null);
             })
             .catch(err => {
@@ -189,62 +215,114 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
         }
     };
 
+    // Helper: convert one WIP record to the canonical-article shape the testFilter endpoint expects
+    const wipToCanonical = (w: WipArticleAnalytics) => ({
+        id: String(w.id),
+        source: 'pubmed' as const,
+        title: w.title || '',
+        abstract: w.abstract || '',
+        authors: w.authors || [],
+        journal: w.journal,
+        pub_year: w.pub_year,
+        pub_month: w.pub_month,
+        pub_day: w.pub_day,
+        pmid: w.pmid,
+        doi: w.doi,
+    });
+
+    // Single-article test → push result into history
     const runTest = async () => {
-        if (!selectedReportId || !selectedQuery) return;
-        if (wipForQuery.length === 0) {
-            setTestError(
-                `No WIP articles found for ${selectedQuery.query_id} in this report. ` +
-                `Pick a report that ran this query.`
-            );
-            return;
-        }
-
-        // Narrow to the selected article when in single-article mode
-        const toTest = selectedWipId === 'all'
-            ? wipForQuery
-            : wipForQuery.filter(w => w.id === selectedWipId);
-
-        if (toTest.length === 0) {
-            setTestError('No article selected to test.');
+        if (!selectedReportId || !selectedQuery || selectedWipId === null) return;
+        const article = wipForQuery.find(w => w.id === selectedWipId);
+        if (!article) {
+            setTestError('Selected article not found in the loaded WIP list.');
             return;
         }
 
         setTesting(true);
         setTestError(null);
-        setTestRows([]);
-        setLastSummary(null);
         try {
-            // Build canonical articles from WIP records (the testFilter endpoint expects this shape)
-            const canonicalArticles = toTest.map(w => ({
-                id: String(w.id),
-                source: 'pubmed' as const,
-                title: w.title || '',
-                abstract: w.abstract || '',
-                authors: w.authors || [],
-                journal: w.journal,
-                pub_year: w.pub_year,
-                pub_month: w.pub_month,
-                pub_day: w.pub_day,
-                pmid: w.pmid,
-                doi: w.doi,
-            })) as any;
-
             const llmConfig = stream?.llm_config?.semantic_filter ?? undefined;
             const response = await retrievalTestingApi.testFilter({
-                articles: canonicalArticles,
+                articles: [wipToCanonical(article)] as any,
                 prompt: filter.prompt,
                 threshold: filter.threshold,
                 output_type: 'number',
                 llm_config: llmConfig,
             });
 
-            // Build comparison rows by id
-            const newByPmid = new Map<string, FilterResultItem>();
+            const r = response.results[0];
+            if (!r) {
+                setTestError('Server returned no result.');
+                return;
+            }
+
+            const run: FilterTestRun = {
+                id: nextRunId,
+                timestamp: new Date(),
+                articleId: article.id,
+                articleTitle: article.title || '',
+                articlePmid: article.pmid ?? null,
+                prompt: { ...filter.prompt },
+                rendered_system_prompt: response.rendered_system_prompt ?? filter.prompt.system_prompt,
+                rendered_user_prompt: response.rendered_user_prompt ?? '',
+                new: {
+                    passed: r.passed,
+                    score: r.score,
+                    reasoning: r.reasoning,
+                },
+                original: {
+                    passed: article.passed_semantic_filter,
+                    score: article.filter_score,
+                    reasoning: article.filter_score_reason,
+                },
+            };
+            const qid = selectedQuery.query_id;
+            const existing = historyByQuery[qid] ?? [];
+            const next = [...existing, run];
+            setHistoryByQuery(prev => ({ ...prev, [qid]: next }));
+            setHistoryIndexByQuery(prev => ({ ...prev, [qid]: next.length - 1 }));
+            setNextRunId(prev => prev + 1);
+            // Auto-open results pane to side when a result arrives
+            if (resultsPaneMode === 'collapsed') setResultsPaneMode('side');
+        } catch (err: any) {
+            console.error('Filter test failed:', err);
+            setTestError(err?.response?.data?.detail || err?.message || 'Test failed');
+        } finally {
+            setTesting(false);
+        }
+    };
+
+    // Bulk test — runs the current prompt against every WIP article for this query
+    // and shows comparison rows in the bulk-test modal. Preview only; no DB writes.
+    const runBulkTest = async () => {
+        if (!selectedReportId || !selectedQuery) return;
+        if (wipForQuery.length === 0) {
+            setBulkError(
+                `No WIP articles found for ${selectedQuery.query_id} in this report.`
+            );
+            return;
+        }
+        setBulkRunning(true);
+        setBulkError(null);
+        setBulkRows([]);
+        setBulkSummary(null);
+        try {
+            const llmConfig = stream?.llm_config?.semantic_filter ?? undefined;
+            const response = await retrievalTestingApi.testFilter({
+                articles: wipForQuery.map(wipToCanonical) as any,
+                prompt: filter.prompt,
+                threshold: filter.threshold,
+                output_type: 'number',
+                llm_config: llmConfig,
+            });
+
+            const newByKey = new Map<string, FilterResultItem>();
             response.results.forEach(r => {
                 const key = r.article.pmid || r.article.id;
-                if (key) newByPmid.set(String(key), r);
+                if (key) newByKey.set(String(key), r);
             });
-            const rows: CompareRow[] = toTest.map(w => {
+            const rows: CompareRow[] = wipForQuery.map(w => {
                 const key = w.pmid || String(w.id);
                 return {
                     article_id: String(w.id),
@@ -253,24 +331,44 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                     original_passed: w.passed_semantic_filter,
                     original_score: w.filter_score,
                     original_reason: w.filter_score_reason,
-                    new_result: newByPmid.get(String(key)) ?? null,
+                    new_result: newByKey.get(String(key)) ?? null,
                 };
             });
-            setTestRows(rows);
-
+            setBulkRows(rows);
             const changedCount = rows.filter(
                 r => r.new_result && r.original_passed !== null
                     && r.new_result.passed !== r.original_passed
             ).length;
-            setLastSummary(
-                `${response.passed}/${response.count} pass under new filter (${changedCount} changed status from the original run).`
+            setBulkSummary(
+                `${response.passed}/${response.count} pass under new prompt (${changedCount} changed status).`
             );
         } catch (err: any) {
-            console.error('Filter test failed:', err);
-            setTestError(err?.response?.data?.detail || err?.message || 'Test failed');
+            console.error('Bulk filter test failed:', err);
+            setBulkError(err?.response?.data?.detail || err?.message || 'Bulk test failed');
         } finally {
-            setTesting(false);
+            setBulkRunning(false);
         }
+    };
+
+    // Restore the prompt of a past run into the form
+    const restoreRunPrompt = (run: FilterTestRun) => {
+        if (!selectedQuery) return;
+        updateSelectedFilter({ prompt: { ...run.prompt } });
+    };
+
+    // Clear test history for the current query
+    const clearHistory = () => {
+        if (!selectedQueryId) return;
+        setHistoryByQuery(prev => {
+            const next = { ...prev };
+            delete next[selectedQueryId];
+            return next;
+        });
+        setHistoryIndexByQuery(prev => {
+            const next = { ...prev };
+            delete next[selectedQueryId];
+            return next;
+        });
     };
 
     if (queries.length === 0) {
@@ -284,8 +382,46 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
 
     const filter = selectedQuery?.semantic_filter ?? { enabled: false, prompt: { system_prompt: '', user_prompt_template: '' }, threshold: 0.7 };
 
+    // Current history entry for the active query
+    const queryHistory = selectedQueryId ? (historyByQuery[selectedQueryId] ?? []) : [];
+    const currentHistoryIndex = selectedQueryId
+        ? (historyIndexByQuery[selectedQueryId] ?? -1)
+        : -1;
+    const currentRun: FilterTestRun | null =
+        currentHistoryIndex >= 0 && currentHistoryIndex < queryHistory.length
+            ? queryHistory[currentHistoryIndex]
+            : null;
+    const setCurrentHistoryIndex = (i: number) => {
+        if (!selectedQueryId) return;
+        setHistoryIndexByQuery(prev => ({ ...prev, [selectedQueryId]: i }));
+    };
+
+    const formatTimestamp = (d: Date) =>
+        d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    const wrapperClass = isMaximized
+        ? "fixed inset-0 z-50 bg-white dark:bg-gray-900 p-6"
+        : "h-full";
+
     return (
-        <div className="flex h-full min-h-0 gap-4">
+        <div className={`${wrapperClass} flex flex-col min-h-0`}>
+            {/* Maximize toggle — top-right */}
+            <div className="flex-shrink-0 flex justify-end mb-2">
+                <button
+                    type="button"
+                    onClick={() => setIsMaximized(!isMaximized)}
+                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
+                    title={isMaximized ? 'Exit maximize' : 'Maximize'}
+                >
+                    {isMaximized ? (
+                        <ArrowsPointingInIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                    ) : (
+                        <ArrowsPointingOutIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                    )}
+                </button>
+            </div>
+
+            <div className="flex flex-1 min-h-0 gap-4">
             {/* Slug reference pane */}
             {slugsCollapsed ? (
                 <div className="flex-shrink-0 w-8 border border-gray-200 dark:border-gray-700 rounded-md bg-gray-50 dark:bg-gray-800/50 flex items-start justify-center pt-2">
@@ -345,6 +481,19 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                     <div className="px-3 py-2 border-t border-gray-200 dark:border-gray-700 text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
                         Click any slug to copy. Drop them into the <span className="font-medium text-gray-700 dark:text-gray-300">User prompt template</span> below
                         to control how each article is rendered to the model.
+                    </div>
+
+                    {/* Output Format — what the LLM returns per article */}
+                    <div className="px-3 py-3 border-t border-gray-200 dark:border-gray-700">
+                        <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Output Format</span>
+                        <div className="mt-2 space-y-1 font-mono text-[10px] text-gray-600 dark:text-gray-400">
+                            <p><span className="text-gray-500">value:</span> 0.0 - 1.0</p>
+                            <p><span className="text-gray-500">confidence:</span> 0.0 - 1.0</p>
+                            <p><span className="text-gray-500">reasoning:</span> text</p>
+                        </div>
+                        <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                            Article passes when <span className="font-mono">value</span> ≥ threshold.
+                        </p>
                     </div>
                 </div>
             )}
@@ -470,7 +619,7 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                     </p>
                 </div>
 
-                {/* Test panel — replays the filter against past WIP articles */}
+                {/* Test panel */}
                 <div className="border border-gray-200 dark:border-gray-700 rounded-md">
                     <button
                         type="button"
@@ -482,9 +631,9 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                             <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                                 Test against past articles
                             </span>
-                            {lastSummary && (
+                            {queryHistory.length > 0 && (
                                 <span className="text-[11px] text-gray-500 dark:text-gray-400 ml-2">
-                                    — {lastSummary}
+                                    — {queryHistory.length} run{queryHistory.length === 1 ? '' : 's'} this session
                                 </span>
                             )}
                         </div>
@@ -516,22 +665,16 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-                                        Article
+                                        Article (single)
                                     </label>
                                     <select
-                                        value={String(selectedWipId)}
-                                        onChange={(e) => {
-                                            const v = e.target.value;
-                                            setSelectedWipId(v === 'all' ? 'all' : parseInt(v, 10));
-                                        }}
+                                        value={selectedWipId == null ? '' : String(selectedWipId)}
+                                        onChange={(e) => setSelectedWipId(e.target.value ? parseInt(e.target.value, 10) : null)}
                                         disabled={loadingWip || wipForQuery.length === 0}
                                         className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white disabled:opacity-50"
                                     >
-                                        <option value="all">
-                                            {loadingWip
-                                                ? 'Loading articles…'
-                                                : `All articles (${wipForQuery.length})`}
-                                        </option>
+                                        {loadingWip && <option value="">Loading articles…</option>}
+                                        {!loadingWip && wipForQuery.length === 0 && <option value="">No articles</option>}
                                         {wipForQuery.map(w => {
                                             const status = w.passed_semantic_filter === true
                                                 ? 'PASS'
@@ -549,17 +692,15 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                                 <button
                                     type="button"
                                     onClick={runTest}
-                                    disabled={!selectedReportId || !selectedQuery || testing || !filter.prompt.system_prompt.trim() || wipForQuery.length === 0}
+                                    disabled={!selectedReportId || !selectedQuery || testing || !filter.prompt.system_prompt.trim() || selectedWipId === null}
                                     className="px-4 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {testing ? 'Running…' : 'Run test'}
                                 </button>
                             </div>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                                Loads WIP articles from the selected report's pipeline run for this
-                                query — both passers and rejects. Pick a single article to iterate quickly,
-                                or run on all to see how the prompt change shifts the cutoff. The label
-                                shows each article's <em>original</em> pass/fail and score.
+                                Pick a single article to test the prompt against. Result appears below with rendered prompts, the LLM's
+                                reasoning, and the score. From the result you can also test the prompt against the entire report.
                             </p>
 
                             {testError && (
@@ -568,70 +709,212 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                                 </div>
                             )}
 
-                            {testRows.length > 0 && (
-                                <div className="border border-gray-200 dark:border-gray-700 rounded-md max-h-[400px] overflow-y-auto">
-                                    <table className="w-full text-xs">
-                                        <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
-                                            <tr>
-                                                <th className="text-left px-3 py-2 font-semibold text-gray-700 dark:text-gray-300">Article</th>
-                                                <th className="px-2 py-2 font-semibold text-gray-700 dark:text-gray-300">Original</th>
-                                                <th className="px-2 py-2 font-semibold text-gray-700 dark:text-gray-300">New</th>
-                                                <th className="px-2 py-2 font-semibold text-gray-700 dark:text-gray-300">Δ</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                                            {testRows.map(row => {
-                                                const newR = row.new_result;
-                                                const changed = newR && row.original_passed !== null && newR.passed !== row.original_passed;
-                                                return (
-                                                    <tr key={row.article_id} className={changed ? 'bg-amber-50 dark:bg-amber-900/10' : ''}>
-                                                        <td className="px-3 py-2 max-w-[480px]">
-                                                            <div className="text-gray-900 dark:text-gray-100 truncate" title={row.title}>
-                                                                {row.title || '(no title)'}
-                                                            </div>
-                                                            {row.pmid && (
-                                                                <div className="text-[10px] text-gray-500 mt-0.5">PMID {row.pmid}</div>
-                                                            )}
-                                                        </td>
-                                                        <td className="px-2 py-2 text-center whitespace-nowrap">
-                                                            <Badge passed={row.original_passed} />
-                                                            <div className="text-[10px] text-gray-500 mt-0.5 font-mono">
-                                                                {row.original_score?.toFixed(2) ?? '—'}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-2 py-2 text-center whitespace-nowrap">
-                                                            {newR ? (
-                                                                <>
-                                                                    <Badge passed={newR.passed} />
-                                                                    <div className="text-[10px] text-gray-500 mt-0.5 font-mono">
-                                                                        {newR.score.toFixed(2)}
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <span className="text-gray-400">—</span>
-                                                            )}
-                                                        </td>
-                                                        <td className="px-2 py-2 text-center text-[11px] font-medium whitespace-nowrap">
-                                                            {changed ? (
-                                                                <span className={newR!.passed ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
-                                                                    {newR!.passed ? '↑ now pass' : '↓ now fail'}
-                                                                </span>
-                                                            ) : (
-                                                                <span className="text-gray-400">same</span>
-                                                            )}
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </div>
+                            {currentRun && resultsPaneMode === 'collapsed' && (
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 italic">
+                                    Last run: {formatTimestamp(currentRun.timestamp)} — open the results pane on the right to view.
+                                </p>
                             )}
                         </div>
                     )}
                 </div>
 
+                {/* Bulk-test modal — replays the prompt against every WIP article for this query */}
+                {bulkModalOpen && (
+                    <BulkTestModal
+                        articleCount={wipForQuery.length}
+                        running={bulkRunning}
+                        rows={bulkRows}
+                        summary={bulkSummary}
+                        error={bulkError}
+                        onRun={runBulkTest}
+                        onClose={() => setBulkModalOpen(false)}
+                    />
+                )}
+
             </div>
+
+            {/* Right: Results pane — three modes (collapsed / side / full) — mirrors synthesize editor */}
+            {resultsPaneMode === 'collapsed' ? (
+                <div className="flex items-start">
+                    <button
+                        type="button"
+                        onClick={() => setResultsPaneMode('side')}
+                        className="flex items-center justify-center w-8 h-12 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-l-lg border border-gray-300 dark:border-gray-600 transition-colors"
+                        title="Expand results pane"
+                    >
+                        <ChevronLeftIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                    </button>
+                </div>
+            ) : resultsPaneMode === 'side' ? (
+                <div className={`${isMaximized ? 'w-[700px]' : 'w-96'} flex-shrink-0 flex flex-col min-h-0`}>
+                    <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 flex-1 flex flex-col min-h-0">
+                        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <DocumentTextIcon className="h-4 w-4 text-green-500" />
+                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                    Test Results
+                                </span>
+                                {queryHistory.length > 0 && (
+                                    <div className="flex items-center gap-1 ml-2 pl-2 border-l border-gray-300 dark:border-gray-600">
+                                        <button
+                                            type="button"
+                                            onClick={() => setCurrentHistoryIndex(Math.max(0, currentHistoryIndex - 1))}
+                                            disabled={currentHistoryIndex <= 0}
+                                            className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                            title="Previous run"
+                                        >
+                                            <ChevronLeftIcon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                                        </button>
+                                        <span className="text-xs text-gray-500 dark:text-gray-400 min-w-[3rem] text-center">
+                                            {currentHistoryIndex + 1} / {queryHistory.length}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCurrentHistoryIndex(Math.min(queryHistory.length - 1, currentHistoryIndex + 1))}
+                                            disabled={currentHistoryIndex >= queryHistory.length - 1}
+                                            className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                            title="Next run"
+                                        >
+                                            <ChevronRightIcon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-1">
+                                {queryHistory.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={clearHistory}
+                                        className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"
+                                        title="Clear results"
+                                    >
+                                        <TrashIcon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setResultsPaneMode('full')}
+                                    className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"
+                                    title="Expand to full screen"
+                                >
+                                    <ArrowsPointingOutIcon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setResultsPaneMode('collapsed')}
+                                    className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"
+                                    title="Collapse results pane"
+                                >
+                                    <ChevronRightIcon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                                </button>
+                            </div>
+                        </div>
+                        <div className="p-3 flex-1 overflow-y-auto">
+                            {currentRun ? (
+                                <ResultPanel
+                                    run={currentRun}
+                                    threshold={filter.threshold}
+                                    onRestorePrompt={() => restoreRunPrompt(currentRun)}
+                                    onTestEntireReport={() => setBulkModalOpen(true)}
+                                    isLatest={currentHistoryIndex === queryHistory.length - 1}
+                                />
+                            ) : (
+                                <p className="text-xs text-gray-500 dark:text-gray-400 italic px-2 py-4 text-center">
+                                    No test runs yet. Pick an article in the test panel and click <span className="font-medium">Run test</span> to see the prompt's score and reasoning here.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+            </div>
+
+            {/* Full Screen Modal */}
+            {resultsPaneMode === 'full' && (
+                <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl w-full max-w-7xl max-h-[90vh] flex flex-col">
+                        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0">
+                            <div className="flex items-center gap-3">
+                                <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                                    <DocumentTextIcon className="h-5 w-5 text-green-500" />
+                                    Test Results
+                                    <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
+                                        (Semantic Filter)
+                                    </span>
+                                </h3>
+                                {queryHistory.length > 0 && (
+                                    <div className="flex items-center gap-1 ml-2 pl-3 border-l border-gray-300 dark:border-gray-600">
+                                        <button
+                                            type="button"
+                                            onClick={() => setCurrentHistoryIndex(Math.max(0, currentHistoryIndex - 1))}
+                                            disabled={currentHistoryIndex <= 0}
+                                            className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                            title="Previous run"
+                                        >
+                                            <ChevronLeftIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                                        </button>
+                                        <span className="text-sm text-gray-500 dark:text-gray-400 min-w-[4rem] text-center">
+                                            {currentHistoryIndex + 1} / {queryHistory.length}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCurrentHistoryIndex(Math.min(queryHistory.length - 1, currentHistoryIndex + 1))}
+                                            disabled={currentHistoryIndex >= queryHistory.length - 1}
+                                            className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                            title="Next run"
+                                        >
+                                            <ChevronRightIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {queryHistory.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={clearHistory}
+                                        className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                                        title="Clear results"
+                                    >
+                                        <TrashIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setResultsPaneMode('side')}
+                                    className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                                    title="Minimize to side panel"
+                                >
+                                    <ArrowsPointingInIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setResultsPaneMode('collapsed')}
+                                    className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                                    title="Close"
+                                >
+                                    <XMarkIcon className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                                </button>
+                            </div>
+                        </div>
+                        <div className="p-6 overflow-y-auto flex-1">
+                            {currentRun ? (
+                                <ResultPanel
+                                    run={currentRun}
+                                    threshold={filter.threshold}
+                                    onRestorePrompt={() => restoreRunPrompt(currentRun)}
+                                    onTestEntireReport={() => setBulkModalOpen(true)}
+                                    isLatest={currentHistoryIndex === queryHistory.length - 1}
+                                />
+                            ) : (
+                                <p className="text-sm text-gray-500 dark:text-gray-400 italic text-center py-12">
+                                    No test runs yet. Pick an article in the test panel and click <span className="font-medium">Run test</span> to see the prompt's score and reasoning here.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
@@ -641,4 +924,249 @@ function Badge({ passed }: { passed: boolean | null }) {
     return passed
         ? <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 rounded">PASS</span>
         : <span className="inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 rounded">FAIL</span>;
+}
+
+interface ResultPanelProps {
+    run: FilterTestRun;
+    threshold: number;
+    onRestorePrompt: () => void;
+    onTestEntireReport: () => void;
+    isLatest: boolean;
+}
+
+function ResultPanel({
+    run, threshold, onRestorePrompt, onTestEntireReport, isLatest,
+}: ResultPanelProps) {
+    const changed = run.original.passed !== null && run.new.passed !== run.original.passed;
+
+    return (
+        <div className="border border-gray-200 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900">
+            {/* Historical-run banner with Restore prompt action */}
+            {!isLatest && (
+                <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-gray-200 dark:border-gray-700 bg-amber-50 dark:bg-amber-900/20">
+                    <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                        Viewing a historical run
+                    </span>
+                    <button
+                        type="button"
+                        onClick={onRestorePrompt}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
+                        title="Restore the prompt from this run into the editor"
+                    >
+                        Restore prompt
+                    </button>
+                </div>
+            )}
+
+            {/* Article + scores summary */}
+            <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">Tested article</div>
+                <div className="text-sm text-gray-900 dark:text-gray-100 mb-2">
+                    {run.articleTitle || '(no title)'}
+                    {run.articlePmid && (
+                        <span className="ml-2 text-[11px] text-gray-500">PMID {run.articlePmid}</span>
+                    )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 mt-2">
+                    <div className="border border-gray-200 dark:border-gray-700 rounded p-2 bg-gray-50 dark:bg-gray-800/40">
+                        <div className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">Original</div>
+                        <div className="flex items-center gap-2">
+                            <Badge passed={run.original.passed} />
+                            <span className="text-sm font-mono text-gray-700 dark:text-gray-300">
+                                {run.original.score?.toFixed(2) ?? '—'}
+                            </span>
+                        </div>
+                    </div>
+                    <div className={`border rounded p-2 ${changed ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/10' : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/40'}`}>
+                        <div className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
+                            New {changed && <span className="font-bold">(status changed)</span>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Badge passed={run.new.passed} />
+                            <span className="text-sm font-mono text-gray-700 dark:text-gray-300">
+                                {run.new.score.toFixed(2)}
+                            </span>
+                            <span className="text-[11px] text-gray-500 ml-1">
+                                (threshold {threshold.toFixed(2)})
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Reasoning */}
+            <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
+                    Reasoning (this run)
+                </div>
+                <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                    {run.new.reasoning || <em className="text-gray-400">(no reasoning returned)</em>}
+                </p>
+                {run.original.reasoning && (
+                    <details className="mt-2">
+                        <summary className="text-[11px] text-gray-500 dark:text-gray-400 cursor-pointer">
+                            Show original reasoning
+                        </summary>
+                        <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
+                            {run.original.reasoning}
+                        </p>
+                    </details>
+                )}
+            </div>
+
+            {/* Rendered prompts */}
+            <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 space-y-2">
+                <details>
+                    <summary className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 cursor-pointer">
+                        Rendered system prompt
+                    </summary>
+                    <pre className="mt-1 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded text-xs font-mono whitespace-pre-wrap text-gray-700 dark:text-gray-300 max-h-[220px] overflow-y-auto">
+{run.rendered_system_prompt || '(empty)'}
+                    </pre>
+                </details>
+                <details>
+                    <summary className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 cursor-pointer">
+                        Rendered user prompt
+                    </summary>
+                    <pre className="mt-1 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded text-xs font-mono whitespace-pre-wrap text-gray-700 dark:text-gray-300 max-h-[220px] overflow-y-auto">
+{run.rendered_user_prompt || '(empty)'}
+                    </pre>
+                </details>
+            </div>
+
+            {/* Apply / test on entire report */}
+            <div className="px-4 py-3 flex items-center justify-between">
+                <div className="text-xs text-gray-600 dark:text-gray-400">
+                    <p className="font-medium text-gray-700 dark:text-gray-300">Test on entire report</p>
+                    <p className="text-[11px] mt-0.5">
+                        Run this prompt against every article in this report's pipeline run for this query (preview, no DB writes).
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={onTestEntireReport}
+                    className="px-4 py-2 bg-purple-600 text-white text-sm rounded-md hover:bg-purple-700 flex items-center gap-2"
+                >
+                    Test on entire report
+                </button>
+            </div>
+        </div>
+    );
+}
+
+interface BulkTestModalProps {
+    articleCount: number;
+    running: boolean;
+    rows: CompareRow[];
+    summary: string | null;
+    error: string | null;
+    onRun: () => void;
+    onClose: () => void;
+}
+
+function BulkTestModal({ articleCount, running, rows, summary, error, onRun, onClose }: BulkTestModalProps) {
+    return (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+            <div
+                className="bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg shadow-xl w-[calc(100vw-4rem)] max-w-[1100px] h-[calc(100vh-4rem)] flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="flex-shrink-0 flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                    <div>
+                        <h2 className="text-lg font-semibold">Test on entire report</h2>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                            {articleCount} article{articleCount === 1 ? '' : 's'} for this query. Preview only — nothing is written to the database.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="p-1 rounded text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <div className="flex-shrink-0 px-6 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                    <div className="text-sm text-gray-600 dark:text-gray-400">
+                        {summary ? <span className="font-medium text-gray-900 dark:text-gray-100">{summary}</span>
+                                 : <span>Run the prompt against all {articleCount} articles to see the comparison.</span>}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onRun}
+                        disabled={running || articleCount === 0}
+                        className="px-4 py-1.5 rounded-md bg-purple-600 text-white text-sm font-medium hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        {running ? 'Running…' : rows.length > 0 ? 'Run again' : 'Run'}
+                    </button>
+                </div>
+
+                {error && (
+                    <div className="flex-shrink-0 mx-6 my-3 text-xs text-red-600 dark:text-red-400 px-3 py-2 bg-red-50 dark:bg-red-900/20 rounded">
+                        {error}
+                    </div>
+                )}
+
+                <div className="flex-1 min-h-0 overflow-y-auto">
+                    {rows.length > 0 && (
+                        <table className="w-full text-xs">
+                            <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
+                                <tr>
+                                    <th className="text-left px-4 py-2 font-semibold text-gray-700 dark:text-gray-300">Article</th>
+                                    <th className="px-3 py-2 font-semibold text-gray-700 dark:text-gray-300">Original</th>
+                                    <th className="px-3 py-2 font-semibold text-gray-700 dark:text-gray-300">New</th>
+                                    <th className="px-3 py-2 font-semibold text-gray-700 dark:text-gray-300">Δ</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                {rows.map(row => {
+                                    const newR = row.new_result;
+                                    const changed = newR && row.original_passed !== null && newR.passed !== row.original_passed;
+                                    return (
+                                        <tr key={row.article_id} className={changed ? 'bg-amber-50 dark:bg-amber-900/10' : ''}>
+                                            <td className="px-4 py-2 max-w-[600px]">
+                                                <div className="text-gray-900 dark:text-gray-100 truncate" title={row.title}>
+                                                    {row.title || '(no title)'}
+                                                </div>
+                                                {row.pmid && <div className="text-[10px] text-gray-500 mt-0.5">PMID {row.pmid}</div>}
+                                            </td>
+                                            <td className="px-3 py-2 text-center whitespace-nowrap">
+                                                <Badge passed={row.original_passed} />
+                                                <div className="text-[10px] text-gray-500 mt-0.5 font-mono">
+                                                    {row.original_score?.toFixed(2) ?? '—'}
+                                                </div>
+                                            </td>
+                                            <td className="px-3 py-2 text-center whitespace-nowrap">
+                                                {newR ? (
+                                                    <>
+                                                        <Badge passed={newR.passed} />
+                                                        <div className="text-[10px] text-gray-500 mt-0.5 font-mono">
+                                                            {newR.score.toFixed(2)}
+                                                        </div>
+                                                    </>
+                                                ) : (
+                                                    <span className="text-gray-400">—</span>
+                                                )}
+                                            </td>
+                                            <td className="px-3 py-2 text-center text-[11px] font-medium whitespace-nowrap">
+                                                {changed ? (
+                                                    <span className={newR!.passed ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>
+                                                        {newR!.passed ? '↑ now pass' : '↓ now fail'}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-gray-400">same</span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
 }

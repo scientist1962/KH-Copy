@@ -78,6 +78,17 @@ class FilterResponse(BaseModel):
     count: int = Field(..., description="Total articles processed")
     passed: int = Field(..., description="Number that passed")
     failed: int = Field(..., description="Number that failed")
+    rendered_system_prompt: Optional[str] = Field(
+        None,
+        description="The system prompt (criteria) shown for display in the test UI",
+    )
+    rendered_user_prompt: Optional[str] = Field(
+        None,
+        description=(
+            "Per-article user prompt with article fields substituted. "
+            "Populated only for single-article tests (one article in the request)."
+        ),
+    )
 
 
 class FetchPmidsRequest(BaseModel):
@@ -173,11 +184,39 @@ async def test_filter(
         filter_results = [FilterResultItem(**r) for r in results_list]
         passed_count = sum(1 for r in filter_results if r.passed)
 
+        # Render the prompts for display in the test UI.
+        # System prompt = the user's criteria text (unchanged).
+        # User prompt = the user template with article fields substituted —
+        # only meaningful when a single article was tested.
+        from services.semantic_filter_service import DEFAULT_USER_TEMPLATE
+        rendered_system = request.prompt.system_prompt
+        rendered_user: Optional[str] = None
+        if len(request.articles) == 1:
+            article = request.articles[0]
+            template = request.prompt.user_prompt_template or DEFAULT_USER_TEMPLATE
+            authors = article.authors or []
+            if isinstance(authors, list):
+                authors_str = ", ".join(authors)
+            else:
+                authors_str = str(authors or "")
+            substitutions = {
+                "{article.title}": article.title or "",
+                "{article.abstract}": article.abstract or "",
+                "{article.summary}": getattr(article, "summary", "") or "",
+                "{article.journal}": article.journal or "",
+                "{article.authors}": authors_str,
+            }
+            for slug, value in substitutions.items():
+                template = template.replace(slug, value)
+            rendered_user = template
+
         return FilterResponse(
             results=filter_results,
             count=len(filter_results),
             passed=passed_count,
-            failed=len(filter_results) - passed_count
+            failed=len(filter_results) - passed_count,
+            rendered_system_prompt=rendered_system,
+            rendered_user_prompt=rendered_user,
         )
     except Exception as e:
         logger.error(f"Error testing filter: {e}", exc_info=True)
