@@ -668,8 +668,9 @@ class PipelineService:
         associations = await self.association_service.get_visible_for_report(report.report_id)
         selected = self._select_highlight_articles(associations)
 
-        # Step 4: blurbs + report record update
+        # Step 4: blurbs + per-article persistence + report record update
         highlights = []
+        blurb_count = 0
         if selected:
             blurb_items = self.summary_service.build_highlight_blurb_items(selected)
             blurb_results = []
@@ -678,6 +679,17 @@ class PipelineService:
                     "highlight_blurb",
                     items=blurb_items, enrichment_config=enrichment_config
                 )
+
+            # Persist each blurb onto its association's ai_enrichments.highlight_blurb
+            # (mirrors steps 1 & 2 — same pattern as opinionated_summary / salience_score).
+            blurb_updates = []
+            for i, assoc in enumerate(selected):
+                if i < len(blurb_results) and blurb_results[i].ok and isinstance(blurb_results[i].data, dict):
+                    blurb_updates.append((assoc, "highlight_blurb", blurb_results[i].data))
+            if blurb_updates:
+                blurb_count = await self.association_service.bulk_update_ai_enrichments_from_pipeline(blurb_updates)
+
+            # Build the report-level highlights list (uses the just-generated blurbs)
             for i, assoc in enumerate(selected):
                 article = assoc.article
                 blurb = (
@@ -715,6 +727,7 @@ class PipelineService:
             "highlights_count": len(highlights),
             "opinionated_count": opinionated_count,
             "salience_count": salience_count,
+            "blurb_count": blurb_count,
         }
 
     # =========================================================================
