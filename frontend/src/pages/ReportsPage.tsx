@@ -381,7 +381,7 @@ export default function ReportsPage() {
             `This re-runs article summaries → stance → categorize → category summaries → ` +
             `executive summary → highlights, in order, using the stream's current prompts. ` +
             `It overwrites existing AI-generated content for this report and may take a few ` +
-            `minutes depending on article count. Cannot be done on approved reports.`
+            `minutes depending on article count.`
         );
         if (!confirmed) return;
 

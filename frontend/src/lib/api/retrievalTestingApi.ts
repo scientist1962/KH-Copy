@@ -10,7 +10,7 @@
 
 import { api } from './index';
 import { CanonicalResearchArticle } from '../../types/canonical_types';
-import type { ModelConfig } from '../../types';
+import type { ModelConfig, PromptTemplate } from '../../types';
 
 const API_BASE = '/api/retrieval-testing';
 
@@ -36,11 +36,10 @@ export interface QueryResponse {
 
 export interface TestFilterRequest {
     articles: CanonicalResearchArticle[];
-    filter_criteria: string;
-    threshold?: number;  // 0.0-1.0, default 0.7
-    output_type?: 'boolean' | 'number' | 'text';
+    prompt: PromptTemplate;        // system_prompt = scoring criteria; user_prompt_template = per-article rendering
+    threshold?: number;            // 0.0-1.0, default 0.7
+    output_type?: 'boolean' | 'number' | 'text';  // back-compat; only 'number' is honored
     llm_config?: ModelConfig;
-    user_prompt_template?: string | null;  // Optional override for per-article rendering
 }
 
 export interface FilterResultItem {

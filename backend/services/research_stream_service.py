@@ -23,7 +23,7 @@ from services.user_service import UserService
 from database import get_async_db
 
 logger = logging.getLogger(__name__)
-from schemas.research_stream import ResearchStream as ResearchStreamSchema
+from schemas.research_stream import ResearchStream as ResearchStreamSchema, PromptTemplate
 from schemas.research_stream import (
     StreamType,
     ReportFrequency,
@@ -309,7 +309,7 @@ class ResearchStreamService:
         stream_id: int,
         query_index: int,
         enabled: bool,
-        criteria: str,
+        prompt: "PromptTemplate",
         threshold: float,
     ) -> Optional[ResearchStream]:
         """
@@ -339,10 +339,13 @@ class ResearchStreamService:
                 f"Query index {query_index} out of range (0-{len(queries)-1})"
             )
 
-        # Update the semantic filter
+        # Update the semantic filter (new shape: {enabled, prompt, threshold})
         queries[query_index]["semantic_filter"] = {
             "enabled": enabled,
-            "criteria": criteria,
+            "prompt": {
+                "system_prompt": prompt.system_prompt,
+                "user_prompt_template": prompt.user_prompt_template,
+            },
             "threshold": threshold,
         }
 

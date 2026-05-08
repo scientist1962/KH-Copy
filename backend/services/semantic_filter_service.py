@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from agents.prompts.llm import LLMOptions, ModelConfig
+from schemas.research_stream import PromptTemplate
 
 
 # Frontend-visible slugs -> flat keys eval_service substitutes per item.
@@ -43,24 +44,25 @@ Journal: {article.journal}
 Authors: {article.authors}"""
 
 
-def build_semantic_filter_prompt(
-    filter_criteria: str,
-    user_prompt_template: Optional[str] = None,
-) -> str:
+def build_semantic_filter_prompt(prompt: PromptTemplate) -> str:
     """Build the prompt template fed into eval_service.score for the filter.
+
+    Combines the system_prompt (the scoring criteria) with the user template
+    (per-article rendering), translates {article.X} slugs to the flat keys
+    eval_service expects, and appends the score instruction.
 
     The returned template still contains {min_value} / {max_value} placeholders
     which eval_service fills in at call time, plus the per-item field placeholders
     ({title}, {abstract}, etc.) that eval_service substitutes per item.
     """
-    template = user_prompt_template if user_prompt_template else DEFAULT_USER_TEMPLATE
+    user_template = prompt.user_prompt_template or DEFAULT_USER_TEMPLATE
     for slug, flat_key in _SLUG_TRANSLATIONS.items():
-        template = template.replace(slug, flat_key)
+        user_template = user_template.replace(slug, flat_key)
 
     return f"""## Task
-{filter_criteria}
+{prompt.system_prompt}
 
-{template}
+{user_template}
 
 Score from {{min_value}} to {{max_value}}."""
 
@@ -77,25 +79,34 @@ class SemanticFilterResult:
 
 async def apply_semantic_filter(
     items: List[Dict[str, Any]],
-    filter_criteria: str,
+    prompt: PromptTemplate,
     threshold: float,
     eval_service: Any,  # AIEvaluationService — typed loosely to avoid circular import
     llm_config: Optional[ModelConfig] = None,
-    user_prompt_template: Optional[str] = None,
     options: Optional[LLMOptions] = None,
 ) -> List[SemanticFilterResult]:
     """Score a batch of items against the filter prompt.
 
-    Each item must be a dict containing at minimum an "id" key plus the
-    field-keys referenced by the prompt template (title, abstract, summary,
-    journal, authors — flat keys, not the user-facing {article.X} slugs).
+    Args:
+        items: Each item is a dict containing at minimum an "id" key plus the
+            field-keys referenced by the prompt template (title, abstract,
+            summary, journal, authors — flat keys, not the user-facing
+            {article.X} slugs).
+        prompt: The PromptTemplate (system_prompt + user_prompt_template) for
+            this filter. system_prompt is the scoring criteria; user_prompt_template
+            controls per-article rendering and supports {article.X} slugs.
+            Pass an empty user_prompt_template to use the default scaffold.
+        threshold: Articles scoring below this fail the filter.
+        eval_service: AIEvaluationService instance.
+        llm_config: Optional model overrides for this stage.
+        options: Optional LLMOptions (max_concurrent, on_progress).
 
     Returns one SemanticFilterResult per input item, in input order.
     """
     if not items:
         return []
 
-    prompt_template = build_semantic_filter_prompt(filter_criteria, user_prompt_template)
+    prompt_template = build_semantic_filter_prompt(prompt)
 
     eval_results = await eval_service.score(
         items=items,

@@ -13,7 +13,8 @@ import logging
 from models import ResearchStream
 from schemas.canonical_types import CanonicalResearchArticle
 from schemas.llm import ModelConfig
-from typing import Optional
+from schemas.research_stream import PromptTemplate
+from typing import Optional, Any
 from schemas.research_article_converters import pubmed_article_to_research
 from services.pubmed_service import PubMedService, fetch_articles_by_ids
 from services.ai_evaluation_service import get_ai_evaluation_service
@@ -229,11 +230,10 @@ class RetrievalTestingService:
     async def filter_articles(
         self,
         articles: List[CanonicalResearchArticle],
-        filter_criteria: str,
+        prompt: "PromptTemplate",
         threshold: float,
         output_type: str = "number",  # Retained for API back-compat; only "number" is supported
         llm_config: Optional[ModelConfig] = None,
-        user_prompt_template: Optional[str] = None,
     ) -> List[Dict]:
         """
         Apply semantic filtering to articles in parallel.
@@ -243,14 +243,13 @@ class RetrievalTestingService:
 
         Args:
             articles: List of articles to filter
-            filter_criteria: Natural language filter criteria
+            prompt: PromptTemplate (system_prompt is the scoring criteria;
+                user_prompt_template controls per-article rendering and supports
+                {article.X} slugs)
             threshold: Minimum score to pass (0.0-1.0)
             output_type: Retained for API back-compat; the service always uses
                 score-based filtering (only path actually used by callers).
             llm_config: Optional LLM configuration (uses defaults if not provided)
-            user_prompt_template: Optional override for the per-article rendering.
-                Supports {article.title}, {article.abstract}, {article.summary},
-                {article.journal}, {article.authors} slugs.
 
         Returns:
             List of filter result dicts with article, passed, score, reasoning
@@ -273,11 +272,10 @@ class RetrievalTestingService:
 
         results = await apply_semantic_filter(
             items=items,
-            filter_criteria=filter_criteria,
+            prompt=prompt,
             threshold=threshold,
             eval_service=self.eval_service,
             llm_config=llm_config,
-            user_prompt_template=user_prompt_template,
             options=LLMOptions(max_concurrent=50),
         )
 

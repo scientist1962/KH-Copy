@@ -52,7 +52,7 @@ export default function RetrievalConfigForm({
             estimated_weekly_volume: null,
             semantic_filter: {
                 enabled: true,
-                criteria: '',
+                prompt: { system_prompt: '', user_prompt_template: '' },
                 threshold: 0.7
             }
         };

@@ -506,7 +506,10 @@ class UpdateBroadQueryRequest(BaseModel):
 class UpdateSemanticFilterRequest(BaseModel):
     """Request to update semantic filter for a broad query"""
     enabled: bool = Field(..., description="Whether semantic filter is enabled")
-    criteria: str = Field("", description="Natural language filter criteria")
+    prompt: PromptTemplate = Field(
+        ...,
+        description="Filter prompt: system_prompt is the scoring criteria; user_prompt_template controls per-article rendering",
+    )
     threshold: float = Field(0.7, ge=0.0, le=1.0, description="Relevance threshold (0.0-1.0)")
 
 
@@ -618,7 +621,7 @@ async def update_semantic_filter(
             stream_id=stream_id,
             query_index=query_index,
             enabled=request.enabled,
-            criteria=request.criteria,
+            prompt=request.prompt,
             threshold=request.threshold
         )
 

@@ -15,6 +15,7 @@ from models import User
 from routers.auth import get_current_user
 from schemas.canonical_types import CanonicalResearchArticle
 from schemas.llm import ModelConfig
+from schemas.research_stream import PromptTemplate
 from services.retrieval_testing_service import (
     RetrievalTestingService,
     get_retrieval_testing_service
@@ -47,16 +48,20 @@ class QueryResponse(BaseModel):
 
 
 class TestFilterRequest(BaseModel):
-    """Request to test filter criteria on articles"""
+    """Request to test the semantic filter on a set of articles."""
     articles: List[CanonicalResearchArticle] = Field(..., description="Articles to filter")
-    filter_criteria: str = Field(..., description="Natural language filter criteria")
-    threshold: float = Field(0.7, ge=0.0, le=1.0, description="Minimum score to pass (0.0-1.0)")
-    output_type: str = Field("boolean", description="Output type: 'boolean', 'number', or 'text'")
-    llm_config: Optional[ModelConfig] = Field(None, description="LLM configuration")
-    user_prompt_template: Optional[str] = Field(
-        None,
-        description="Optional override for the per-article user prompt. Supports {article.X} slugs."
+    prompt: PromptTemplate = Field(
+        ...,
+        description=(
+            "Filter prompt: system_prompt is the scoring criteria; "
+            "user_prompt_template controls per-article rendering and supports "
+            "{article.title}, {article.abstract}, {article.summary}, "
+            "{article.journal}, {article.authors} slugs."
+        ),
     )
+    threshold: float = Field(0.7, ge=0.0, le=1.0, description="Minimum score to pass (0.0-1.0)")
+    output_type: str = Field("number", description="Retained for back-compat; only 'number' is supported")
+    llm_config: Optional[ModelConfig] = Field(None, description="LLM configuration")
 
 
 class FilterResultItem(BaseModel):
@@ -159,11 +164,10 @@ async def test_filter(
     try:
         results_list = await service.filter_articles(
             articles=request.articles,
-            filter_criteria=request.filter_criteria,
+            prompt=request.prompt,
             threshold=request.threshold,
             output_type=request.output_type,
             llm_config=request.llm_config,
-            user_prompt_template=request.user_prompt_template,
         )
 
         filter_results = [FilterResultItem(**r) for r in results_list]

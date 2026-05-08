@@ -97,7 +97,7 @@ export default function ReportHeader({
                                     <ChartBarIcon className="h-4 w-4" />
                                 </button>
                             )}
-                            {onRegenerateAll && report.approval_status !== 'approved' && (
+                            {onRegenerateAll && (
                                 <button
                                     onClick={onRegenerateAll}
                                     disabled={isRegenerating}

@@ -15,7 +15,7 @@ interface FilterProposal {
     target_id: string;
     semantic_filter: {
         enabled: boolean;
-        criteria: string;
+        prompt: { system_prompt: string; user_prompt_template: string };
         threshold: number;
     };
 }
@@ -273,7 +273,7 @@ export default function RetrievalProposalCard({
                                             Filter Criteria
                                         </span>
                                         <div className="bg-purple-50 dark:bg-purple-900/30 rounded p-3 text-sm text-gray-800 dark:text-gray-200">
-                                            {filter.semantic_filter.criteria}
+                                            {filter.semantic_filter.prompt?.system_prompt ?? ''}
                                         </div>
                                     </div>
                                 </div>

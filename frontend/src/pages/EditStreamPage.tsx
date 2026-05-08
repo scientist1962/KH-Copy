@@ -531,7 +531,7 @@ export default function EditStreamPage() {
                             rationale: q.rationale || '',
                             covered_topics: q.covered_topics || [],
                             estimated_weekly_volume: existingQuery?.estimated_weekly_volume || null,
-                            semantic_filter: existingQuery?.semantic_filter || { enabled: false, criteria: '', threshold: 0.7 }
+                            semantic_filter: existingQuery?.semantic_filter || { enabled: false, prompt: { system_prompt: '', user_prompt_template: '' }, threshold: 0.7 }
                         };
 
                         if (existingIndex >= 0) {
@@ -556,7 +556,7 @@ export default function EditStreamPage() {
                             rationale: q.rationale || '',
                             covered_topics: q.covered_topics || [],
                             estimated_weekly_volume: null,
-                            semantic_filter: { enabled: false, criteria: '', threshold: 0.7 }
+                            semantic_filter: { enabled: false, prompt: { system_prompt: '', user_prompt_template: '' }, threshold: 0.7 }
                         })),
                         strategy_rationale: 'Created from chat proposal',
                         coverage_analysis: {}

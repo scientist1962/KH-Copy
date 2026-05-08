@@ -170,6 +170,17 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
         });
     };
 
+    // Update one field of the nested prompt while preserving the other
+    const updatePromptField = (field: 'system_prompt' | 'user_prompt_template', value: string) => {
+        if (!selectedQuery) return;
+        updateSelectedFilter({
+            prompt: {
+                ...selectedQuery.semantic_filter.prompt,
+                [field]: value,
+            },
+        });
+    };
+
     const handleCopySlug = async (slug: string) => {
         const ok = await copyToClipboard(slug);
         if (ok) {
@@ -221,10 +232,9 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
             const llmConfig = stream?.llm_config?.semantic_filter ?? undefined;
             const response = await retrievalTestingApi.testFilter({
                 articles: canonicalArticles,
-                filter_criteria: filter.criteria,
+                prompt: filter.prompt,
                 threshold: filter.threshold,
                 output_type: 'number',
-                user_prompt_template: filter.user_prompt_template ?? undefined,
                 llm_config: llmConfig,
             });
 
@@ -272,7 +282,7 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
         );
     }
 
-    const filter = selectedQuery?.semantic_filter ?? { enabled: false, criteria: '', threshold: 0.7 };
+    const filter = selectedQuery?.semantic_filter ?? { enabled: false, prompt: { system_prompt: '', user_prompt_template: '' }, threshold: 0.7 };
 
     return (
         <div className="flex h-full min-h-0 gap-4">
@@ -410,15 +420,15 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                     </div>
                 </div>
 
-                {/* System instruction (criteria) */}
+                {/* System instruction */}
                 <div className="flex flex-col">
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1.5">
                         System instruction
                     </label>
                     <textarea
                         disabled={!canModify || !filter.enabled}
-                        value={filter.criteria}
-                        onChange={(e) => updateSelectedFilter({ criteria: e.target.value })}
+                        value={filter.prompt.system_prompt}
+                        onChange={(e) => updatePromptField('system_prompt', e.target.value)}
                         placeholder="Describe what makes an article relevant. Be specific about what to include and exclude."
                         className="min-h-[180px] w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm font-mono leading-relaxed resize-y disabled:opacity-50"
                     />
@@ -433,13 +443,13 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                         <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                             User prompt template
                         </label>
-                        {(filter.user_prompt_template ?? null) !== null && (
+                        {filter.prompt.user_prompt_template !== '' && (
                             <button
                                 type="button"
                                 disabled={!canModify}
-                                onClick={() => updateSelectedFilter({ user_prompt_template: null })}
+                                onClick={() => updatePromptField('user_prompt_template', '')}
                                 className="text-[11px] text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white underline"
-                                title="Revert to the default scaffold"
+                                title="Revert to the default scaffold (clear this override)"
                             >
                                 Reset to default
                             </button>
@@ -447,15 +457,15 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                     </div>
                     <textarea
                         disabled={!canModify || !filter.enabled}
-                        value={filter.user_prompt_template ?? DEFAULT_USER_PROMPT_TEMPLATE}
-                        onChange={(e) => updateSelectedFilter({ user_prompt_template: e.target.value })}
+                        value={filter.prompt.user_prompt_template}
+                        onChange={(e) => updatePromptField('user_prompt_template', e.target.value)}
                         placeholder={DEFAULT_USER_PROMPT_TEMPLATE}
                         className="flex-1 min-h-[200px] w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm font-mono leading-relaxed resize-y disabled:opacity-50"
                     />
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5">
                         How each article is rendered to the model. Use slugs from the panel to embed
-                        article fields. {(filter.user_prompt_template ?? null) === null && (
-                            <span className="italic">Showing default; saving an edit overrides the scaffold for this query.</span>
+                        article fields. {filter.prompt.user_prompt_template === '' && (
+                            <span className="italic">Empty — runtime uses the default scaffold (shown as placeholder).</span>
                         )}
                     </p>
                 </div>
@@ -539,7 +549,7 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                                 <button
                                     type="button"
                                     onClick={runTest}
-                                    disabled={!selectedReportId || !selectedQuery || testing || !filter.criteria.trim() || wipForQuery.length === 0}
+                                    disabled={!selectedReportId || !selectedQuery || testing || !filter.prompt.system_prompt.trim() || wipForQuery.length === 0}
                                     className="px-4 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {testing ? 'Running…' : 'Run test'}

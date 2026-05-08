@@ -49,6 +49,7 @@ from schemas.research_stream import (
     EnrichmentConfig,
     ArticleAnalysisConfig,
     WebSourceConfig,
+    PromptTemplate,
 )
 from schemas.canonical_types import CanonicalResearchArticle
 from schemas.llm import StageConfig, PipelineLLMConfig, get_stage_config, ModelConfig
@@ -865,9 +866,8 @@ class PipelineService:
                 task_coro=lambda on_progress, q=q, cfg=stage_config: self._apply_semantic_filter(
                     execution_id=ctx.execution_id,
                     retrieval_unit_id=q.query_id,
-                    filter_criteria=q.semantic_filter.criteria,
+                    prompt=q.semantic_filter.prompt,
                     threshold=q.semantic_filter.threshold,
-                    user_prompt_template=q.semantic_filter.user_prompt_template,
                     stage_config=cfg,
                     on_progress=on_progress,
                 ),
@@ -2051,10 +2051,9 @@ class PipelineService:
         self,
         execution_id: str,
         retrieval_unit_id: str,
-        filter_criteria: str,
+        prompt: "PromptTemplate",
         threshold: float,
         stage_config: StageConfig,
-        user_prompt_template: Optional[str] = None,
         on_progress: Optional[callable] = None,
     ) -> Tuple[int, int, int]:
         """
@@ -2063,7 +2062,7 @@ class PipelineService:
         Args:
             execution_id: UUID of this pipeline execution
             retrieval_unit_id: Retrieval unit ID (query_id)
-            filter_criteria: Natural language filter criteria
+            prompt: PromptTemplate (system_prompt + user_prompt_template) for the filter
             threshold: Minimum score (0-1) for article to pass
             stage_config: Stage configuration (model + concurrency settings)
             on_progress: Optional async callback(completed, total) for progress updates
@@ -2094,11 +2093,10 @@ class PipelineService:
         from services.semantic_filter_service import apply_semantic_filter
         results = await apply_semantic_filter(
             items=items,
-            filter_criteria=filter_criteria,
+            prompt=prompt,
             threshold=threshold,
             eval_service=self.eval_service,
             llm_config=stage_config,
-            user_prompt_template=user_prompt_template,
             options=self._get_llm_options(stage_config, on_progress),
         )
 

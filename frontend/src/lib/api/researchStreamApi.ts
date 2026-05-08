@@ -185,7 +185,7 @@ export const researchStreamApi = {
     async updateSemanticFilter(
         streamId: number,
         queryIndex: number,
-        filter: { enabled: boolean; criteria: string; threshold: number }
+        filter: { enabled: boolean; prompt: PromptTemplate; threshold: number }
     ): Promise<ResearchStream> {
         const response = await api.patch(
             `/api/research-streams/${streamId}/retrieval-config/queries/${queryIndex}/semantic-filter`,

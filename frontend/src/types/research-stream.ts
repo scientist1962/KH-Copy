@@ -63,9 +63,8 @@ export interface ScheduleConfig {
 
 export interface SemanticFilter {
     enabled: boolean;
-    criteria: string;
-    user_prompt_template?: string | null;  // Optional override; if unset, default scaffold is used
-    threshold: number;  // 0.0 to 1.0
+    prompt: PromptTemplate;          // system_prompt = scoring criteria; user_prompt_template = per-article rendering
+    threshold: number;               // 0.0 to 1.0
 }
 
 export interface BroadQuery {

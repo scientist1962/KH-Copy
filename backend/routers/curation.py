@@ -1447,14 +1447,9 @@ async def regenerate_all_enrichments(
     logger.info(f"regenerate_all_enrichments - user_id={current_user.user_id}, report_id={report_id}")
 
     try:
-        # Verify access + non-approved guard via the curation view loader
+        # Verify access
         curation_data = await service.get_curation_view(report_id, current_user.user_id)
         report = curation_data.report
-        if report.approval_status == ApprovalStatus.APPROVED:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cannot regenerate enrichments for approved reports"
-            )
 
         from services.pipeline_service import PipelineService
         pipeline_svc = PipelineService(db)

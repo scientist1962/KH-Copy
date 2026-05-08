@@ -285,7 +285,7 @@ export default function QueryRefinementWorkbench({ streamId, stream, onStreamUpd
         if (filterStep && sourceStep && sourceStep.config.selectedQuery !== '') {
             const queryIndex = parseInt(sourceStep.config.selectedQuery);
             const savedFilter = broadQueries[queryIndex]?.semantic_filter;
-            const savedCriteria = savedFilter?.criteria || '';
+            const savedCriteria = savedFilter?.prompt?.system_prompt || '';
             const savedThreshold = savedFilter?.threshold || 0.7;
             const testCriteria = filterStep.config.criteria !== undefined ? filterStep.config.criteria : savedCriteria;
             const testThreshold = filterStep.config.threshold !== undefined ? filterStep.config.threshold : savedThreshold;
@@ -1129,7 +1129,7 @@ function FilterStepContent({ step, onUpdate, previousSteps, streamId, stream, on
 
             const savedFilter = queryIndex >= 0 ? broadQueries[queryIndex]?.semantic_filter : null;
 
-            const testCriteria = config.criteria !== undefined ? config.criteria : (savedFilter?.criteria || '');
+            const testCriteria = config.criteria !== undefined ? config.criteria : (savedFilter?.prompt?.system_prompt || '');
             const testThreshold = config.threshold !== undefined ? config.threshold : (savedFilter?.threshold || 0.7);
 
             if (!testCriteria || testCriteria.trim() === '') {
@@ -1140,8 +1140,8 @@ function FilterStepContent({ step, onUpdate, previousSteps, streamId, stream, on
 
             const response = await retrievalTestingApi.testFilter({
                 articles,
-                filter_criteria: testCriteria,
-                threshold: testThreshold
+                prompt: { system_prompt: testCriteria, user_prompt_template: '' },
+                threshold: testThreshold,
             });
 
             onUpdate({
@@ -1204,12 +1204,12 @@ function FilterStepContent({ step, onUpdate, previousSteps, streamId, stream, on
 
                     const savedFilter = queryIndex >= 0 ? broadQueries[queryIndex]?.semantic_filter : null;
 
-                    const testCriteria = config.criteria !== undefined ? config.criteria : (savedFilter?.criteria || '');
+                    const testCriteria = config.criteria !== undefined ? config.criteria : (savedFilter?.prompt?.system_prompt || '');
                     const testThreshold = config.threshold !== undefined ? config.threshold : (savedFilter?.threshold || 0.7);
                     const testEnabled = config.enabled !== undefined ? config.enabled : (savedFilter?.enabled ?? true);
 
                     const hasChanges = savedFilter && (
-                        testCriteria !== savedFilter.criteria ||
+                        testCriteria !== (savedFilter.prompt?.system_prompt || '') ||
                         testThreshold !== savedFilter.threshold ||
                         testEnabled !== savedFilter.enabled
                     );
@@ -1246,7 +1246,7 @@ function FilterStepContent({ step, onUpdate, previousSteps, streamId, stream, on
                                                 config: {
                                                     ...config,
                                                     filterSourceQuery: e.target.value,
-                                                    criteria: newFilter?.criteria || '',
+                                                    criteria: newFilter?.prompt?.system_prompt || '',
                                                     threshold: newFilter?.threshold || 0.7,
                                                     enabled: newFilter?.enabled ?? true
                                                 }
@@ -1316,7 +1316,7 @@ function FilterStepContent({ step, onUpdate, previousSteps, streamId, stream, on
                                                     queryIndex,
                                                     {
                                                         enabled: testEnabled,
-                                                        criteria: testCriteria,
+                                                        prompt: { system_prompt: testCriteria, user_prompt_template: '' },
                                                         threshold: testThreshold
                                                     }
                                                 );
@@ -1335,7 +1335,7 @@ function FilterStepContent({ step, onUpdate, previousSteps, streamId, stream, on
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => onUpdate({ config: { ...config, enabled: savedFilter.enabled, criteria: savedFilter.criteria, threshold: savedFilter.threshold } })}
+                                        onClick={() => onUpdate({ config: { ...config, enabled: savedFilter.enabled, criteria: savedFilter.prompt?.system_prompt || '', threshold: savedFilter.threshold } })}
                                         className="px-3 py-1.5 text-sm bg-gray-600 hover:bg-gray-700 text-white rounded-md font-medium"
                                     >
                                         Revert
@@ -1376,7 +1376,7 @@ function FilterStepContent({ step, onUpdate, previousSteps, streamId, stream, on
                 }
 
                 const savedFilter = queryIndex >= 0 ? broadQueries[queryIndex]?.semantic_filter : null;
-                const testCriteria = config.criteria !== undefined ? config.criteria : (savedFilter?.criteria || '');
+                const testCriteria = config.criteria !== undefined ? config.criteria : (savedFilter?.prompt?.system_prompt || '');
                 const hasValidCriteria = testCriteria && testCriteria.trim() !== '';
 
                 return (
@@ -2533,8 +2533,8 @@ function SnapshotCompareView({ snapshotA, snapshotB, onClose, onUseAsSource, onA
         try {
             const response = await retrievalTestingApi.testFilter({
                 articles,
-                filter_criteria: filterCriteria,
-                threshold: filterThreshold
+                prompt: { system_prompt: filterCriteria, user_prompt_template: '' },
+                threshold: filterThreshold,
             });
 
             // Build a map of PMID -> result for quick lookup
