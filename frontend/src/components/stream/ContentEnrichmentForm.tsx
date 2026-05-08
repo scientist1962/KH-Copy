@@ -91,8 +91,12 @@ const PROMPT_TYPE_SHORT_LABELS: Record<PromptType, string> = {
 /** Article-level prompt types — shown with article selector, in dependency order */
 const ARTICLE_LEVEL_TYPES: PromptType[] = ['article_summary', 'stance_analysis', 'salience_score', 'opinionated_summary', 'highlight_blurb'];
 
-/** Report-level prompt types */
-const REPORT_LEVEL_TYPES: PromptType[] = ['category_summary', 'executive_summary'];
+/** Report-level prompt types.
+ *  Category Summary and Executive Summary are no longer part of the synthesize
+ *  flow, so they are intentionally hidden from the editor. The underlying types,
+ *  defaults, and history slots remain so saved prompts continue to round-trip.
+ */
+const REPORT_LEVEL_TYPES: PromptType[] = [];
 
 /** All prompt types */
 const ALL_PROMPT_TYPES: PromptType[] = [...ARTICLE_LEVEL_TYPES, ...REPORT_LEVEL_TYPES];
@@ -116,7 +120,7 @@ export default function ContentEnrichmentForm({
     onSuggestionsApplied
 }: ContentEnrichmentFormProps) {
     // State for prompts
-    const [activePromptType, setActivePromptType] = useState<PromptType>('executive_summary');
+    const [activePromptType, setActivePromptType] = useState<PromptType>('article_summary');
     const [prompts, setPrompts] = useState<Record<string, PromptTemplate>>({});
     const [savedPrompts, setSavedPrompts] = useState<Record<string, PromptTemplate>>({}); // Last saved version
     const [defaults, setDefaults] = useState<Record<string, PromptTemplate>>({});
@@ -908,23 +912,26 @@ export default function ContentEnrichmentForm({
                                 {PROMPT_TYPE_LABELS[pt]}
                             </button>
                         ))}
-                        <div className="border-l border-gray-300 dark:border-gray-600 h-6 self-center" />
-                        {/* Category + Report level */}
-                        <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider">Report</span>
-                        {REPORT_LEVEL_TYPES.map(pt => (
-                            <button
-                                key={pt}
-                                type="button"
-                                onClick={() => setActivePromptType(pt)}
-                                className={`py-3 px-1 border-b-2 text-sm font-medium ${
-                                    activePromptType === pt
-                                        ? 'border-purple-500 text-purple-600 dark:text-purple-400'
-                                        : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
-                                }`}
-                            >
-                                {PROMPT_TYPE_LABELS[pt]}
-                            </button>
-                        ))}
+                        {REPORT_LEVEL_TYPES.length > 0 && (
+                            <>
+                                <div className="border-l border-gray-300 dark:border-gray-600 h-6 self-center" />
+                                <span className="text-[10px] text-gray-400 dark:text-gray-500 uppercase tracking-wider">Report</span>
+                                {REPORT_LEVEL_TYPES.map(pt => (
+                                    <button
+                                        key={pt}
+                                        type="button"
+                                        onClick={() => setActivePromptType(pt)}
+                                        className={`py-3 px-1 border-b-2 text-sm font-medium ${
+                                            activePromptType === pt
+                                                ? 'border-purple-500 text-purple-600 dark:text-purple-400'
+                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400'
+                                        }`}
+                                    >
+                                        {PROMPT_TYPE_LABELS[pt]}
+                                    </button>
+                                ))}
+                            </>
+                        )}
                     </nav>
                 </div>
 

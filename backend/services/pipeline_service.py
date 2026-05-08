@@ -485,16 +485,16 @@ class PipelineService:
                 yield status  # Writes stance analysis to ai_enrichments (uses ai_summary)
             async for status in self._stage_categorize(ctx):
                 yield status  # Writes categories to associations (can use ai_summary)
-            async for status in self._stage_generate_category_summaries(ctx):
-                yield status  # Category summaries
+            # Category summaries and executive summary stages are no longer part
+            # of the synthesize pipeline. The stage methods are retained
+            # (_stage_generate_category_summaries, _stage_generate_executive_summary)
+            # so they can still be invoked from the curation regenerate endpoints.
             async for status in self._stage_salience_scoring(ctx):
                 yield status  # Salience scores (needs relevance reason + stance)
             async for status in self._stage_generate_opinionated_summaries(ctx):
                 yield status  # Opinionated summaries (needs stance + relevance + salience)
             async for status in self._stage_generate_highlights(ctx):
                 yield status  # Top-5 selection + blurb generation
-            async for status in self._stage_generate_executive_summary(ctx):
-                yield status  # Executive summary (kept for backward compat)
 
             # Complete
             yield PipelineStatus(
@@ -524,10 +524,13 @@ class PipelineService:
             5. article summaries
             6. stance analysis (if configured)
             7. categorize
-            8. category summaries
-            9. executive summary
-            10. highlights chain (opinionated → salience → selection → blurbs)
-                — also writes highlights onto the report record
+            8. highlights chain (opinionated → salience → selection → blurbs)
+               — also writes highlights onto the report record
+
+        Category summaries and executive summary are no longer regenerated here
+        (no longer part of the synthesize flow). The underlying stage methods
+        and ``ReportSummaryService.generate(...)`` are still available for the
+        curation regenerate endpoints.
 
         Stages run in dependency order. Each writes to the database before the
         next runs, so downstream stages see fresh inputs.
@@ -568,20 +571,11 @@ class PipelineService:
         summary["categorized_count"] = ctx.categorized_count
         summary["stages"].append("categorize")
 
-        # Stage 8: category summaries
-        async for _ in self._stage_generate_category_summaries(ctx):
-            pass
-        summary["category_summaries_count"] = len(ctx.category_summaries or {})
-        summary["stages"].append("category_summaries")
-
-        # Stage 9: executive summary
-        async for _ in self._stage_generate_executive_summary(ctx):
-            pass
-        summary["stages"].append("executive_summary")
-
-        # Stage 10: highlights chain — writes both per-article enrichments
+        # Stage 8: highlights chain — writes both per-article enrichments
         # (opinionated_summary, salience_score, highlight_blurb) AND the
-        # report.enrichments["highlights"] record
+        # report.enrichments["highlights"] record.
+        # (Category summaries and executive summary are no longer regenerated
+        # here; the curation endpoints can still drive them on demand.)
         highlights_summary = await self._regenerate_highlights_chain(report)
         summary["highlights"] = highlights_summary
         summary["stages"].append("highlights")
