@@ -44,7 +44,6 @@ import {
     rejectReport,
     sendApprovalRequest,
     regenerateExecutiveSummary,
-    regenerateCategorySummary,
     regenerateArticleSummary,
     CurationViewResponse,
     CurationIncludedArticle,
@@ -90,7 +89,6 @@ export default function ReportCuration() {
 
     // Regeneration state
     const [regeneratingExecutiveSummary, setRegeneratingExecutiveSummary] = useState(false);
-    const [regeneratingCategoryId, setRegeneratingCategoryId] = useState<string | null>(null);
 
     // Fetch curation data
     // isInitialLoad controls whether to show loading spinner (only on first load)
@@ -317,26 +315,6 @@ export default function ReportCuration() {
         }
     };
 
-    // Regenerate category summary
-    const handleRegenerateCategorySummary = async (categoryId: string) => {
-        if (!reportId) return;
-
-        setRegeneratingCategoryId(categoryId);
-        try {
-            const result = await regenerateCategorySummary(parseInt(reportId), categoryId);
-            setEditedCategorySummaries(prev => ({
-                ...prev,
-                [categoryId]: result.category_summary
-            }));
-            await fetchCurationData();
-        } catch (err) {
-            console.error('Failed to regenerate category summary:', err);
-            alert('Failed to regenerate category summary');
-        } finally {
-            setRegeneratingCategoryId(null);
-        }
-    };
-
     // Regenerate article AI summary
     const handleRegenerateArticleSummary = async (articleId: number) => {
         if (!reportId) return;
@@ -414,14 +392,6 @@ export default function ReportCuration() {
     const includedArticles = curationData.included_articles;
     const filteredArticles = curationData.filtered_articles;
     const stats = curationData.stats;
-
-    // Build categories with article counts from included articles
-    const categoriesWithCounts = categories.map(cat => {
-        const count = includedArticles.filter(a =>
-            a.presentation_categories?.includes(cat.id)
-        ).length;
-        return { ...cat, article_count: count };
-    });
 
     return (
         <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900">
@@ -596,121 +566,93 @@ export default function ReportCuration() {
 
                     {contentExpanded && (
                         <div className="border-t border-gray-200 dark:border-gray-700 p-4 space-y-6">
-                            {/* Executive Summary */}
-                            <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Executive Summary
+                            {/* Highlights (shown when available) */}
+                            {report.highlights && report.highlights.length > 0 ? (
+                                <div>
+                                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                                        Highlights
                                     </label>
-                                    <div className="flex items-center gap-2">
-                                        {editedSummary !== (report.executive_summary || '') && (
-                                            <span className="text-xs text-blue-600 dark:text-blue-400">Modified</span>
-                                        )}
-                                        <button
-                                            type="button"
-                                            onClick={handleRegenerateExecutiveSummary}
-                                            disabled={regeneratingExecutiveSummary}
-                                            className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-1 disabled:opacity-50"
-                                        >
-                                            <ArrowPathIcon className={`h-3 w-3 ${regeneratingExecutiveSummary ? 'animate-spin' : ''}`} />
-                                            {regeneratingExecutiveSummary ? 'Regenerating...' : 'Regenerate'}
-                                        </button>
-                                    </div>
-                                </div>
-                                {editingSummary === 'executive' ? (
-                                    <div className="space-y-2">
-                                        <textarea
-                                            value={editedSummary}
-                                            onChange={(e) => setEditedSummary(e.target.value)}
-                                            rows={6}
-                                            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setEditingSummary(null)}
-                                            className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
-                                        >
-                                            Done
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div
-                                        onClick={() => setEditingSummary('executive')}
-                                        className="px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-300 dark:hover:border-blue-600 group"
-                                    >
-                                        <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
-                                            {editedSummary || 'No executive summary'}
-                                        </p>
-                                        <div className="mt-2 text-xs text-gray-400 group-hover:text-blue-500 flex items-center gap-1">
-                                            <PencilIcon className="h-3 w-3" />
-                                            Click to edit
+                                    <div className="border border-orange-200 dark:border-orange-800/40 rounded-lg overflow-hidden">
+                                        <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
+                                            {report.highlights.map((highlight: any, idx: number) => (
+                                                <div key={highlight.article_id || idx} className="px-4 py-3">
+                                                    <div className="flex items-start gap-3">
+                                                        <span className="text-orange-500 dark:text-orange-400 font-bold text-sm mt-0.5 flex-shrink-0">
+                                                            {idx + 1}.
+                                                        </span>
+                                                        <div className="min-w-0">
+                                                            <p className="font-semibold text-gray-900 dark:text-white text-sm">
+                                                                {highlight.headline}
+                                                            </p>
+                                                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+                                                                {highlight.takeaway}
+                                                            </p>
+                                                            {highlight.article_ref && (
+                                                                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                                                    {highlight.article_ref.first_author}
+                                                                    {highlight.article_ref.journal && ` — ${highlight.article_ref.journal}`}
+                                                                    {highlight.article_ref.pub_date && `, ${highlight.article_ref.pub_date}`}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
-                                )}
-                            </div>
-
-                            {/* Category Summaries */}
-                            {categoriesWithCounts.length > 0 && (
+                                </div>
+                            ) : (
+                                /* Executive Summary fallback (no highlights) */
                                 <div>
-                                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 block">
-                                        Category Summaries
-                                    </label>
-                                    <div className="space-y-3">
-                                        {categoriesWithCounts.map((cat) => {
-                                            const originalSummary = report.category_summaries?.[cat.id] || '';
-                                            const editedCatSummary = editedCategorySummaries[cat.id] || '';
-                                            const isEditing = editingSummary === cat.id;
-
-                                            return (
-                                                <div key={cat.id} className="border border-gray-200 dark:border-gray-700 rounded-lg">
-                                                    <div className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700">
-                                                        <span className="font-medium text-gray-900 dark:text-white text-sm">
-                                                            {cat.name}
-                                                            <span className="ml-2 text-gray-500 font-normal">({cat.article_count} articles)</span>
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleRegenerateCategorySummary(cat.id)}
-                                                            disabled={regeneratingCategoryId === cat.id}
-                                                            className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-1 disabled:opacity-50"
-                                                        >
-                                                            <ArrowPathIcon className={`h-3 w-3 ${regeneratingCategoryId === cat.id ? 'animate-spin' : ''}`} />
-                                                            {regeneratingCategoryId === cat.id ? 'Regenerating...' : 'Regenerate'}
-                                                        </button>
-                                                    </div>
-                                                    {isEditing ? (
-                                                        <div className="p-3 space-y-2">
-                                                            <textarea
-                                                                value={editedCatSummary}
-                                                                onChange={(e) => setEditedCategorySummaries(prev => ({
-                                                                    ...prev,
-                                                                    [cat.id]: e.target.value
-                                                                }))}
-                                                                rows={4}
-                                                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                                            />
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setEditingSummary(null)}
-                                                                className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
-                                                            >
-                                                                Done
-                                                            </button>
-                                                        </div>
-                                                    ) : (
-                                                        <div
-                                                            onClick={() => setEditingSummary(cat.id)}
-                                                            className="px-3 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                                                        >
-                                                            <p className="text-sm text-gray-600 dark:text-gray-400">
-                                                                {editedCatSummary || originalSummary || 'No summary - click to add'}
-                                                            </p>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
+                                    <div className="flex items-center justify-between mb-2">
+                                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Executive Summary
+                                        </label>
+                                        <div className="flex items-center gap-2">
+                                            {editedSummary !== (report.executive_summary || '') && (
+                                                <span className="text-xs text-blue-600 dark:text-blue-400">Modified</span>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={handleRegenerateExecutiveSummary}
+                                                disabled={regeneratingExecutiveSummary}
+                                                className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-1 disabled:opacity-50"
+                                            >
+                                                <ArrowPathIcon className={`h-3 w-3 ${regeneratingExecutiveSummary ? 'animate-spin' : ''}`} />
+                                                {regeneratingExecutiveSummary ? 'Regenerating...' : 'Regenerate'}
+                                            </button>
+                                        </div>
                                     </div>
+                                    {editingSummary === 'executive' ? (
+                                        <div className="space-y-2">
+                                            <textarea
+                                                value={editedSummary}
+                                                onChange={(e) => setEditedSummary(e.target.value)}
+                                                rows={6}
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingSummary(null)}
+                                                className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
+                                            >
+                                                Done
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            onClick={() => setEditingSummary('executive')}
+                                            className="px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-300 dark:hover:border-blue-600 group"
+                                        >
+                                            <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                                                {editedSummary || 'No executive summary'}
+                                            </p>
+                                            <div className="mt-2 text-xs text-gray-400 group-hover:text-blue-500 flex items-center gap-1">
+                                                <PencilIcon className="h-3 w-3" />
+                                                Click to edit
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
 

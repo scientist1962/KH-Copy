@@ -127,6 +127,7 @@ class CurationReportData(BaseModel):
     original_executive_summary: str = ""
     category_summaries: Dict[str, str] = {}
     original_category_summaries: Dict[str, str] = {}
+    highlights: List[Dict[str, Any]] = []
     has_curation_edits: bool = False
     last_curated_by: Optional[int] = None
     last_curated_at: Optional[str] = None
@@ -514,6 +515,7 @@ async def get_curation_view(
             original_executive_summary=original_enrichments.get('executive_summary', ''),
             category_summaries=enrichments.get('category_summaries', {}),
             original_category_summaries=original_enrichments.get('category_summaries', {}),
+            highlights=enrichments.get('highlights', []),
             has_curation_edits=data.report.has_curation_edits or False,
             last_curated_by=data.report.last_curated_by,
             last_curated_at=data.report.last_curated_at.isoformat() if data.report.last_curated_at else None,

@@ -99,17 +99,17 @@ class EmailTemplateService:
         else:
             html_parts.append(self._executive_summary_section(data.executive_summary))
 
-        # Add each category section
+        # Add each category section (without category summaries)
         for category in data.categories:
             if category.articles:  # Only include categories with articles
                 html_parts.append(
-                    self._category_section(category.name, category.summary, category.articles, data.report_url)
+                    self._category_section(category.name, None, category.articles, data.report_url)
                 )
 
         # Add uncategorized if any
         if data.uncategorized_articles:
             html_parts.append(
-                self._category_section("Other Articles", "", data.uncategorized_articles, data.report_url)
+                self._category_section("Other Articles", None, data.uncategorized_articles, data.report_url)
             )
 
         html_parts.append(self._html_footer(data.report_url))

@@ -28,6 +28,12 @@ export interface CurationReportData {
     original_executive_summary: string;
     category_summaries: Record<string, string>;
     original_category_summaries: Record<string, string>;
+    highlights: Array<{
+        article_id: number;
+        headline: string;
+        takeaway: string;
+        article_ref?: { first_author: string; title: string; journal: string; pub_date: string };
+    }>;
     has_curation_edits: boolean;
     last_curated_by: number | null;
     last_curated_at: string | null;
