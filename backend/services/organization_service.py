@@ -108,15 +108,18 @@ class OrganizationService:
         )
         member_count = result.scalar() or 0
 
-        result = await self.db.execute(
+        # Count org-owned streams + subscribed global streams
+        owned = await self.db.execute(
             select(func.count(ResearchStream.stream_id)).where(
-                and_(
-                    ResearchStream.org_id == org_id,
-                    ResearchStream.scope == StreamScope.ORGANIZATION
-                )
+                and_(ResearchStream.org_id == org_id, ResearchStream.scope == StreamScope.ORGANIZATION)
             )
         )
-        stream_count = result.scalar() or 0
+        subscribed = await self.db.execute(
+            select(func.count(OrgStreamSubscription.stream_id)).where(
+                OrgStreamSubscription.org_id == org_id
+            )
+        )
+        stream_count = (owned.scalar() or 0) + (subscribed.scalar() or 0)
 
         result = await self.db.execute(
             select(func.count(Invitation.invitation_id)).where(
