@@ -154,7 +154,9 @@ class CurationIncludedArticle(BaseModel):
     original_presentation_categories: List[str] = []
     ai_summary: Optional[str] = None
     original_ai_summary: Optional[str] = None
+    ai_enrichments: Optional[Dict[str, Any]] = None
     relevance_score: Optional[float] = None
+    relevance_rationale: Optional[str] = None
     # Curation data (from WipArticle - audit trail)
     curation_notes: Optional[str] = None
     curated_by: Optional[int] = None
@@ -541,7 +543,9 @@ async def get_curation_view(
                 original_presentation_categories=item.association.original_presentation_categories or [],
                 ai_summary=item.association.get_enrichment("article_summary"),
                 original_ai_summary=item.association.original_ai_summary,
+                ai_enrichments=item.association.ai_enrichments,
                 relevance_score=item.association.relevance_score,
+                relevance_rationale=item.association.relevance_rationale,
                 curation_notes=item.curation_notes,
                 curated_by=item.curated_by,
                 curated_at=item.curated_at,

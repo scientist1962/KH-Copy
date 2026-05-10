@@ -66,7 +66,9 @@ export interface CurationIncludedArticle {
     original_presentation_categories: string[];
     ai_summary: string | null;
     original_ai_summary: string | null;
+    ai_enrichments: Record<string, any> | null;
     relevance_score: number | null;
+    relevance_rationale: string | null;
     // Curation data (from WipArticle - audit trail)
     curation_notes: string | null;
     curated_by: number | null;

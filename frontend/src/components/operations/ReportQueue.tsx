@@ -271,12 +271,16 @@ export default function ReportQueue() {
                                             </span>
                                         </td>
                                         <td className="px-4 py-4">
-                                            <Link
-                                                to={`/operations/executions/${exec.execution_id}`}
-                                                className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
-                                            >
-                                                Run Detail →
-                                            </Link>
+                                            {exec.report_id ? (
+                                                <Link
+                                                    to={`/operations/reports/${exec.report_id}/curate`}
+                                                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                                                >
+                                                    Review →
+                                                </Link>
+                                            ) : (
+                                                <span className="text-sm text-gray-400 dark:text-gray-500">No report</span>
+                                            )}
                                         </td>
                                     </tr>
                                 ))}

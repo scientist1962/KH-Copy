@@ -4,7 +4,6 @@
  * Routes handled:
  * - /operations              → Report Queue (pipeline monitoring)
  * - /operations/approvals    → Report Approval Queue (approval workflow)
- * - /operations/executions/:id → Execution Detail (read-only view of pipeline results)
  * - /operations/reports/:id/curate → Report Curation (editing, approval)
  * - /operations/scheduler    → Scheduler Management
  * - /operations/email-queue  → Email Queue (scheduled report email delivery)
@@ -19,7 +18,7 @@ import {
     EnvelopeIcon,
     ServerIcon,
 } from '@heroicons/react/24/outline';
-import { ReportQueue, ExecutionDetail, SchedulerManagement, ReportApprovalQueue, ReportCuration, EmailQueueList, WorkerStatus } from '../components/operations';
+import { ReportQueue, SchedulerManagement, ReportApprovalQueue, ReportCuration, EmailQueueList, WorkerStatus } from '../components/operations';
 
 function OperationsLayout() {
     return (
@@ -114,7 +113,7 @@ export default function OperationsPage() {
             <Route element={<OperationsLayout />}>
                 <Route index element={<ReportQueue />} />
                 <Route path="approvals" element={<ReportApprovalQueue />} />
-                <Route path="executions/:executionId" element={<ExecutionDetail />} />
+                <Route path="executions/*" element={<Navigate to="/operations" replace />} />
                 <Route path="scheduler" element={<SchedulerManagement />} />
                 <Route path="email-queue" element={<EmailQueueList />} />
                 <Route path="worker" element={<WorkerStatus />} />

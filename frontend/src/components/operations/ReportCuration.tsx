@@ -337,7 +337,7 @@ export default function ReportCuration() {
         setApproving(true);
         try {
             await approveReport(parseInt(reportId));
-            navigate('/operations/approvals');
+            navigate(-1);
         } catch (err) {
             console.error('Failed to approve report:', err);
             alert('Failed to approve report');
@@ -353,7 +353,7 @@ export default function ReportCuration() {
         setApproving(true);
         try {
             await rejectReport(parseInt(reportId), rejectReason);
-            navigate('/operations/approvals');
+            navigate(-1);
         } catch (err) {
             console.error('Failed to reject report:', err);
             alert('Failed to reject report');
@@ -378,7 +378,7 @@ export default function ReportCuration() {
                 <ExclamationCircleIcon className="h-12 w-12 text-red-400 mb-4" />
                 <p className="text-red-600 dark:text-red-400">{error || 'Failed to load report'}</p>
                 <Link
-                    to="/operations/approvals"
+                    to="/operations"
                     className="mt-4 text-blue-600 hover:underline"
                 >
                     Back to Approvals
@@ -402,7 +402,7 @@ export default function ReportCuration() {
                 <div className="flex items-center justify-between">
                     {/* Left: back + info + view toggle */}
                     <div className="flex items-center gap-4">
-                        <Link to="/operations/approvals" className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
+                        <Link to="/operations" className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
                             <ArrowLeftIcon className="h-5 w-5 text-gray-500" />
                         </Link>
                         <div>
@@ -1615,15 +1615,96 @@ function IncludedArticleCard({
                                     )}
                                 </div>
 
-                                {/* Filter Score Reason */}
-                                {article.filter_score_reason && (
-                                    <div>
-                                        <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Filter Reasoning</span>
-                                        <p className="text-sm text-gray-600 dark:text-gray-400 bg-green-50 dark:bg-green-900/20 p-3 rounded mt-1 border-l-2 border-green-400 dark:border-green-600">
-                                            {article.filter_score_reason}
-                                        </p>
-                                    </div>
-                                )}
+                                {/* Enrichments */}
+                                {(() => {
+                                    const e = article.ai_enrichments;
+                                    const sections: { label: string; value: React.ReactNode }[] = [];
+
+                                    // Relevance
+                                    if (article.relevance_score != null || article.relevance_rationale) {
+                                        sections.push({
+                                            label: 'Relevance',
+                                            value: (
+                                                <div className="text-sm text-gray-700 dark:text-gray-300">
+                                                    {article.relevance_score != null && <span className="font-medium">{article.relevance_score}</span>}
+                                                    {article.relevance_rationale && <span className="ml-2">{article.relevance_rationale}</span>}
+                                                </div>
+                                            ),
+                                        });
+                                    }
+
+                                    // Stance
+                                    const stance = e?.stance_analysis;
+                                    if (stance) {
+                                        sections.push({
+                                            label: 'Stance Analysis',
+                                            value: (
+                                                <div className="text-sm text-gray-700 dark:text-gray-300 space-y-1">
+                                                    <div>
+                                                        <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium mr-2 ${
+                                                            stance.stance === 'pro-defense' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' :
+                                                            stance.stance === 'pro-plaintiff' ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' :
+                                                            stance.stance === 'mixed' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300' :
+                                                            'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+                                                        }`}>{stance.stance}</span>
+                                                        {typeof stance.confidence === 'number' && <span className="text-xs text-gray-500">{(stance.confidence * 100).toFixed(0)}% confidence</span>}
+                                                    </div>
+                                                    {stance.analysis && <p>{stance.analysis}</p>}
+                                                </div>
+                                            ),
+                                        });
+                                    }
+
+                                    // Opinionated Summary
+                                    if (e?.opinionated_summary) {
+                                        sections.push({ label: 'Opinionated Summary', value: e.opinionated_summary });
+                                    }
+
+                                    // Salience
+                                    if (e?.salience_score != null) {
+                                        sections.push({
+                                            label: 'Salience',
+                                            value: (
+                                                <div className="text-sm text-gray-700 dark:text-gray-300">
+                                                    <span className="font-medium">{e.salience_score}</span>
+                                                    {e.salience_reason && <span className="ml-2">{e.salience_reason}</span>}
+                                                </div>
+                                            ),
+                                        });
+                                    }
+
+                                    // Highlight Blurb
+                                    const blurb = e?.highlight_blurb;
+                                    if (blurb && typeof blurb === 'object') {
+                                        sections.push({
+                                            label: 'Highlight Blurb',
+                                            value: (
+                                                <div className="text-sm text-gray-700 dark:text-gray-300">
+                                                    <span className="font-medium">{blurb.headline}</span>
+                                                    {blurb.takeaway && <span className="ml-2 text-gray-500 dark:text-gray-400">— {blurb.takeaway}</span>}
+                                                </div>
+                                            ),
+                                        });
+                                    }
+
+                                    // Filter Reasoning
+                                    if (article.filter_score_reason) {
+                                        sections.push({ label: 'Filter Reasoning', value: article.filter_score_reason });
+                                    }
+
+                                    return sections.length > 0 ? (
+                                        <div className="space-y-2">
+                                            {sections.map(({ label, value }) => (
+                                                <div key={label}>
+                                                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</span>
+                                                    <div className="mt-0.5 text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900/50 p-2.5 rounded">
+                                                        {typeof value === 'string' ? <p className="whitespace-pre-wrap">{value}</p> : value}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : null;
+                                })()}
 
                                 {/* Abstract */}
                                 {article.abstract && (
