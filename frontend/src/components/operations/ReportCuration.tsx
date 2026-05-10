@@ -1082,7 +1082,7 @@ function EmailModal({
             <div className={`bg-white dark:bg-gray-800 rounded-lg shadow-xl flex flex-col transition-all duration-200 ${
                 isMaximized
                     ? 'w-[calc(100vw-2rem)] h-[calc(100vh-2rem)]'
-                    : 'w-[900px] h-[700px]'
+                    : 'w-[calc(100vw-4rem)] max-w-[1200px] h-[calc(100vh-4rem)]'
             }`}>
                 {/* Modal Header */}
                 <div className="flex-shrink-0 flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">

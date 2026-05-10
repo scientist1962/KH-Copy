@@ -113,7 +113,6 @@ export default function OperationsPage() {
             <Route element={<OperationsLayout />}>
                 <Route index element={<ReportQueue />} />
                 <Route path="approvals" element={<ReportApprovalQueue />} />
-                <Route path="executions/*" element={<Navigate to="/operations" replace />} />
                 <Route path="scheduler" element={<SchedulerManagement />} />
                 <Route path="email-queue" element={<EmailQueueList />} />
                 <Route path="worker" element={<WorkerStatus />} />
