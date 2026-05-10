@@ -879,6 +879,7 @@ function ReportPreviewContent({
     editedName,
     editedSummary,
     highlights,
+    groupByCategory = true,
 }: {
     report: { report_name: string; report_date: string | null };
     categories: CurationCategory[];
