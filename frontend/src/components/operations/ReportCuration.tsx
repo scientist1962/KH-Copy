@@ -54,6 +54,7 @@ import RetrievalConfigModal from '../shared/RetrievalConfigModal';
 import { getYearString } from '../../utils/dateUtils';
 
 type ArticleTab = 'included' | 'filtered_out' | 'curated';
+type ViewMode = 'edit' | 'preview-categories' | 'preview-flat';
 
 export default function ReportCuration() {
     const { reportId } = useParams<{ reportId: string }>();
@@ -71,7 +72,8 @@ export default function ReportCuration() {
     const [editedCategorySummaries, setEditedCategorySummaries] = useState<Record<string, string>>({});
 
     const [activeTab, setActiveTab] = useState<ArticleTab>('included');
-    const [contentExpanded, setContentExpanded] = useState(false);
+    const [viewMode, setViewMode] = useState<ViewMode>('edit');
+    const [pipelineDetailsExpanded, setPipelineDetailsExpanded] = useState(false);
     const [editingTitle, setEditingTitle] = useState(false);
     const [editingSummary, setEditingSummary] = useState<string | null>(null);
     const [expandedArticle, setExpandedArticle] = useState<number | null>(null);
@@ -79,8 +81,6 @@ export default function ReportCuration() {
     const [rejectReason, setRejectReason] = useState('');
     const [showConfigModal, setShowConfigModal] = useState(false);
     const [showEmailModal, setShowEmailModal] = useState(false);
-    // Toggle between article list and full report preview in Included tab
-    const [includedViewMode, setIncludedViewMode] = useState<'list' | 'preview'>('list');
 
     // Track which article is being processed (for loading indicators)
     const [processingArticleId, setProcessingArticleId] = useState<number | null>(null);
@@ -393,24 +393,22 @@ export default function ReportCuration() {
     const filteredArticles = curationData.filtered_articles;
     const stats = curationData.stats;
 
+    const isPreview = viewMode !== 'edit';
+
     return (
         <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900">
-            {/* Header */}
-            <div className="flex-shrink-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4">
+            {/* ===== Header ===== */}
+            <div className="flex-shrink-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-3">
                 <div className="flex items-center justify-between">
+                    {/* Left: back + info + view toggle */}
                     <div className="flex items-center gap-4">
-                        <Link
-                            to="/operations/approvals"
-                            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
-                        >
+                        <Link to="/operations/approvals" className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg">
                             <ArrowLeftIcon className="h-5 w-5 text-gray-500" />
                         </Link>
                         <div>
                             <div className="flex items-center gap-3">
-                                <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-                                    Review & Curate Report
-                                </h1>
-                                <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                                <h1 className="text-lg font-bold text-gray-900 dark:text-white">{editedName || 'Untitled Report'}</h1>
+                                <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${
                                     report.approval_status === 'awaiting_approval'
                                         ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
                                         : report.approval_status === 'approved'
@@ -421,68 +419,84 @@ export default function ReportCuration() {
                                      report.approval_status === 'approved' ? 'Approved' : 'Rejected'}
                                 </span>
                                 {report.has_curation_edits && (
-                                    <span className="px-2 py-1 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full">
-                                        Has Edits
-                                    </span>
+                                    <span className="px-2 py-0.5 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full">Edited</span>
                                 )}
                             </div>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                                 {curationData.stream_name} &bull; {report.report_date || 'No date'}
                                 {(curationData.start_date || curationData.end_date) && (
-                                    <span className="ml-3 text-gray-400">
-                                        Run period: {curationData.start_date || '?'} to {curationData.end_date || '?'}
+                                    <span className="ml-2 text-gray-400">
+                                        {curationData.start_date || '?'} to {curationData.end_date || '?'}
                                     </span>
                                 )}
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                        {/* Utility buttons - icon only, subtle */}
-                        {curationData.retrieval_config && (
+                    {/* Right: view toggle + actions */}
+                    <div className="flex items-center gap-3">
+                        {/* View mode toggle */}
+                        <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
                             <button
                                 type="button"
-                                onClick={() => setShowConfigModal(true)}
-                                className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
-                                title="View run configuration"
+                                onClick={() => setViewMode('edit')}
+                                className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                                    viewMode === 'edit'
+                                        ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
+                                        : 'text-gray-600 dark:text-gray-400'
+                                }`}
                             >
+                                Edit
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('preview-categories')}
+                                className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                                    viewMode === 'preview-categories'
+                                        ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
+                                        : 'text-gray-600 dark:text-gray-400'
+                                }`}
+                            >
+                                Preview
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setViewMode('preview-flat')}
+                                className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                                    viewMode === 'preview-flat'
+                                        ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
+                                        : 'text-gray-600 dark:text-gray-400'
+                                }`}
+                            >
+                                Preview (flat)
+                            </button>
+                        </div>
+
+                        <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
+
+                        {/* Utility buttons */}
+                        {curationData.retrieval_config && (
+                            <button type="button" onClick={() => setShowConfigModal(true)}
+                                className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg" title="View run configuration">
                                 <Cog6ToothIcon className="h-5 w-5" />
                             </button>
                         )}
-                        <button
-                            type="button"
-                            onClick={() => setShowEmailModal(true)}
-                            className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
-                            title="Email options"
-                        >
+                        <button type="button" onClick={() => setShowEmailModal(true)}
+                            className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg" title="Email options">
                             <EnvelopeIcon className="h-5 w-5" />
                         </button>
 
-                        {/* Primary actions - Reject and Approve (only shown when awaiting approval) */}
+                        {/* Approve / Reject */}
                         {report.approval_status === 'awaiting_approval' && (
                             <>
-                                {/* Divider */}
-                                <div className="h-6 w-px bg-gray-300 dark:bg-gray-600 mx-2" />
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShowRejectModal(true)}
-                                    disabled={approving}
-                                    className="px-4 py-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-medium disabled:opacity-50"
-                                >
+                                <div className="h-6 w-px bg-gray-300 dark:bg-gray-600" />
+                                <button type="button" onClick={() => setShowRejectModal(true)} disabled={approving}
+                                    className="px-3 py-1.5 text-sm text-red-600 hover:text-red-700 dark:text-red-400 font-medium disabled:opacity-50">
                                     Reject
                                 </button>
-                                <button
-                                    type="button"
-                                    onClick={handleApprove}
-                                    disabled={approving}
-                                    className="px-5 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium flex items-center gap-2 disabled:opacity-50"
-                                >
-                                    {approving ? (
-                                        <ArrowPathIcon className="h-4 w-4 animate-spin" />
-                                    ) : (
-                                        <CheckIcon className="h-4 w-4" />
-                                    )}
+                                <button type="button" onClick={handleApprove} disabled={approving}
+                                    className="px-4 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium flex items-center gap-2 disabled:opacity-50">
+                                    {approving ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}
                                     {approving ? 'Approving...' : 'Approve'}
                                 </button>
                             </>
@@ -491,133 +505,124 @@ export default function ReportCuration() {
                 </div>
             </div>
 
-            {/* Content */}
-            <div className="flex-1 overflow-auto p-6 space-y-6">
-                {/* Report Title - Elevated above AI Summaries */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
-                    <div className="flex items-center justify-between mb-2">
-                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Report Title
-                        </label>
-                    </div>
-                    {editingTitle ? (
-                        <div className="flex gap-2">
-                            <input
-                                type="text"
-                                value={editedName}
-                                onChange={(e) => setEditedName(e.target.value)}
-                                className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                autoFocus
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleSaveTitle();
-                                    if (e.key === 'Escape') {
-                                        setEditedName(report.report_name);
-                                        setEditingTitle(false);
-                                    }
-                                }}
-                            />
-                            <button
-                                type="button"
-                                onClick={handleSaveTitle}
-                                disabled={saving}
-                                className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                                title="Save title"
-                            >
-                                {saving ? (
-                                    <ArrowPathIcon className="h-4 w-4 animate-spin" />
-                                ) : (
-                                    <CheckIcon className="h-4 w-4" />
+            {/* ===== Content ===== */}
+            <div className="flex-1 overflow-auto p-6 space-y-4">
+
+                {/* Pipeline Details (collapsible) */}
+                <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                    <button
+                        type="button"
+                        onClick={() => setPipelineDetailsExpanded(!pipelineDetailsExpanded)}
+                        className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                    >
+                        <div className="flex items-center gap-4">
+                            <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Pipeline Details</span>
+                            <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                                <span className="font-medium text-gray-700 dark:text-gray-300">
+                                    {stats.pipeline_included + stats.pipeline_filtered + stats.pipeline_duplicates}
+                                </span>
+                                <span>→ -{stats.pipeline_duplicates} dup → -{stats.pipeline_filtered} filt →</span>
+                                <span className="font-medium text-gray-700 dark:text-gray-300">{stats.pipeline_included} included</span>
+                                {(stats.curator_added > 0 || stats.curator_removed > 0) && (
+                                    <span className="ml-2">
+                                        (curated: {stats.curator_added > 0 && <span className="text-green-600 dark:text-green-400">+{stats.curator_added}</span>}
+                                        {stats.curator_removed > 0 && <span className="text-red-600 dark:text-red-400"> −{stats.curator_removed}</span>}
+                                        {' → '}{stats.current_included} current)
+                                    </span>
                                 )}
-                            </button>
+                            </div>
                         </div>
-                    ) : (
-                        <div
-                            onClick={() => setEditingTitle(true)}
-                            className="flex items-center justify-between px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-300 dark:hover:border-blue-600"
-                        >
-                            <span className="text-lg font-medium text-gray-900 dark:text-white">{editedName || 'Untitled Report'}</span>
-                            <PencilIcon className="h-4 w-4 text-gray-400" />
+                        {pipelineDetailsExpanded ? <ChevronUpIcon className="h-4 w-4 text-gray-400" /> : <ChevronDownIcon className="h-4 w-4 text-gray-400" />}
+                    </button>
+                    {pipelineDetailsExpanded && (
+                        <div className="border-t border-gray-200 dark:border-gray-700 px-4 py-3 text-sm text-gray-600 dark:text-gray-400 grid grid-cols-2 gap-x-8 gap-y-2">
+                            <div><span className="text-gray-400 dark:text-gray-500">Execution ID:</span> <span className="font-mono text-xs">{curationData.execution_id || '—'}</span></div>
+                            <div><span className="text-gray-400 dark:text-gray-500">Run period:</span> {curationData.start_date || '?'} to {curationData.end_date || '?'}</div>
+                            <div><span className="text-gray-400 dark:text-gray-500">Retrieved:</span> {stats.pipeline_included + stats.pipeline_filtered + stats.pipeline_duplicates}</div>
+                            <div><span className="text-gray-400 dark:text-gray-500">Duplicates removed:</span> {stats.pipeline_duplicates}</div>
+                            <div><span className="text-gray-400 dark:text-gray-500">Filtered out:</span> {stats.pipeline_filtered}</div>
+                            <div><span className="text-gray-400 dark:text-gray-500">Pipeline included:</span> {stats.pipeline_included}</div>
+                            {stats.curator_added > 0 && <div><span className="text-gray-400 dark:text-gray-500">Curator added:</span> <span className="text-green-600 dark:text-green-400">{stats.curator_added}</span></div>}
+                            {stats.curator_removed > 0 && <div><span className="text-gray-400 dark:text-gray-500">Curator removed:</span> <span className="text-red-600 dark:text-red-400">{stats.curator_removed}</span></div>}
+                            <div><span className="text-gray-400 dark:text-gray-500">Current total:</span> <span className="font-medium text-gray-900 dark:text-white">{stats.current_included}</span></div>
                         </div>
                     )}
                 </div>
 
-                {/* AI Summaries Section - Collapsible */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                    <button
-                        type="button"
-                        onClick={() => setContentExpanded(!contentExpanded)}
-                        className="w-full flex items-center justify-between p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50"
-                    >
-                        <div className="flex items-center gap-2">
-                            <DocumentTextIcon className="h-5 w-5 text-gray-400" />
-                            <span className="font-semibold text-gray-900 dark:text-white">AI Summaries</span>
-                            {hasSummaryChanges && (
-                                <span className="px-2 py-0.5 text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded">
-                                    Unsaved
-                                </span>
+                {/* ===== PREVIEW MODE ===== */}
+                {isPreview && (
+                    <ReportPreviewContent
+                        report={report}
+                        categories={categories}
+                        includedArticles={includedArticles}
+                        editedName={editedName}
+                        editedSummary={editedSummary}
+                        highlights={report.highlights || []}
+                        groupByCategory={viewMode === 'preview-categories'}
+                    />
+                )}
+
+                {/* ===== EDIT MODE ===== */}
+                {!isPreview && (
+                    <>
+                        {/* Report Title */}
+                        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                            <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1 block">Report Title</label>
+                            {editingTitle ? (
+                                <div className="flex gap-2">
+                                    <input type="text" value={editedName} onChange={(e) => setEditedName(e.target.value)}
+                                        className="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                                        autoFocus
+                                        onKeyDown={(e) => { if (e.key === 'Enter') handleSaveTitle(); if (e.key === 'Escape') { setEditedName(report.report_name); setEditingTitle(false); } }}
+                                    />
+                                    <button type="button" onClick={handleSaveTitle} disabled={saving}
+                                        className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50" title="Save title">
+                                        {saving ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}
+                                    </button>
+                                </div>
+                            ) : (
+                                <div onClick={() => setEditingTitle(true)}
+                                    className="flex items-center justify-between px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-300 dark:hover:border-blue-600">
+                                    <span className="text-lg font-medium text-gray-900 dark:text-white">{editedName || 'Untitled Report'}</span>
+                                    <PencilIcon className="h-4 w-4 text-gray-400" />
+                                </div>
                             )}
                         </div>
-                        {contentExpanded ? (
-                            <ChevronUpIcon className="h-5 w-5 text-gray-400" />
-                        ) : (
-                            <ChevronDownIcon className="h-5 w-5 text-gray-400" />
-                        )}
-                    </button>
 
-                    {contentExpanded && (
-                        <div className="border-t border-gray-200 dark:border-gray-700 p-4 space-y-6">
-                            {/* Highlights (shown when available) */}
+                        {/* Highlights / Executive Summary */}
+                        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
                             {report.highlights && report.highlights.length > 0 ? (
                                 <div>
-                                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                                        Highlights
-                                    </label>
-                                    <div className="border border-orange-200 dark:border-orange-800/40 rounded-lg overflow-hidden">
-                                        <div className="divide-y divide-gray-100 dark:divide-gray-700/50">
-                                            {report.highlights.map((highlight: any, idx: number) => (
-                                                <div key={highlight.article_id || idx} className="px-4 py-3">
-                                                    <div className="flex items-start gap-3">
-                                                        <span className="text-orange-500 dark:text-orange-400 font-bold text-sm mt-0.5 flex-shrink-0">
-                                                            {idx + 1}.
-                                                        </span>
-                                                        <div className="min-w-0">
-                                                            <p className="font-semibold text-gray-900 dark:text-white text-sm">
-                                                                {highlight.headline}
-                                                            </p>
-                                                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
-                                                                {highlight.takeaway}
-                                                            </p>
-                                                            {highlight.article_ref && (
-                                                                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                                                                    {highlight.article_ref.first_author}
-                                                                    {highlight.article_ref.journal && ` — ${highlight.article_ref.journal}`}
-                                                                    {highlight.article_ref.pub_date && `, ${highlight.article_ref.pub_date}`}
-                                                                </p>
-                                                            )}
-                                                        </div>
-                                                    </div>
+                                    <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2 block">Highlights</label>
+                                    <div className="border border-orange-200 dark:border-orange-800/40 rounded-lg overflow-hidden divide-y divide-gray-100 dark:divide-gray-700/50">
+                                        {report.highlights.map((highlight: any, idx: number) => (
+                                            <div key={highlight.article_id || idx} className="px-4 py-3 flex items-start gap-3">
+                                                <span className="text-orange-500 dark:text-orange-400 font-bold text-sm mt-0.5 flex-shrink-0">{idx + 1}.</span>
+                                                <div className="min-w-0">
+                                                    <p className="font-semibold text-gray-900 dark:text-white text-sm">{highlight.headline}</p>
+                                                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">{highlight.takeaway}</p>
+                                                    {highlight.article_ref && (
+                                                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                                            {highlight.article_ref.first_author}
+                                                            {highlight.article_ref.journal && ` — ${highlight.article_ref.journal}`}
+                                                            {highlight.article_ref.pub_date && `, ${highlight.article_ref.pub_date}`}
+                                                        </p>
+                                                    )}
                                                 </div>
-                                            ))}
-                                        </div>
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
                             ) : (
-                                /* Executive Summary fallback (no highlights) */
                                 <div>
                                     <div className="flex items-center justify-between mb-2">
-                                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            Executive Summary
-                                        </label>
+                                        <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Executive Summary</label>
                                         <div className="flex items-center gap-2">
                                             {editedSummary !== (report.executive_summary || '') && (
                                                 <span className="text-xs text-blue-600 dark:text-blue-400">Modified</span>
                                             )}
-                                            <button
-                                                type="button"
-                                                onClick={handleRegenerateExecutiveSummary}
-                                                disabled={regeneratingExecutiveSummary}
-                                                className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-1 disabled:opacity-50"
-                                            >
+                                            <button type="button" onClick={handleRegenerateExecutiveSummary} disabled={regeneratingExecutiveSummary}
+                                                className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-1 disabled:opacity-50">
                                                 <ArrowPathIcon className={`h-3 w-3 ${regeneratingExecutiveSummary ? 'animate-spin' : ''}`} />
                                                 {regeneratingExecutiveSummary ? 'Regenerating...' : 'Regenerate'}
                                             </button>
@@ -625,389 +630,171 @@ export default function ReportCuration() {
                                     </div>
                                     {editingSummary === 'executive' ? (
                                         <div className="space-y-2">
-                                            <textarea
-                                                value={editedSummary}
-                                                onChange={(e) => setEditedSummary(e.target.value)}
-                                                rows={6}
-                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => setEditingSummary(null)}
-                                                className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
-                                            >
-                                                Done
-                                            </button>
+                                            <textarea value={editedSummary} onChange={(e) => setEditedSummary(e.target.value)} rows={6}
+                                                className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white" />
+                                            <button type="button" onClick={() => setEditingSummary(null)}
+                                                className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">Done</button>
                                         </div>
                                     ) : (
-                                        <div
-                                            onClick={() => setEditingSummary('executive')}
-                                            className="px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-300 dark:hover:border-blue-600 group"
-                                        >
-                                            <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
-                                                {editedSummary || 'No executive summary'}
-                                            </p>
+                                        <div onClick={() => setEditingSummary('executive')}
+                                            className="px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-300 dark:hover:border-blue-600 group">
+                                            <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{editedSummary || 'No executive summary'}</p>
                                             <div className="mt-2 text-xs text-gray-400 group-hover:text-blue-500 flex items-center gap-1">
-                                                <PencilIcon className="h-3 w-3" />
-                                                Click to edit
+                                                <PencilIcon className="h-3 w-3" /> Click to edit
                                             </div>
                                         </div>
                                     )}
                                 </div>
                             )}
-
-                            {/* Save Summaries Button */}
                             {hasSummaryChanges && (
-                                <div className="flex justify-end pt-2 border-t border-gray-200 dark:border-gray-700">
-                                    <button
-                                        type="button"
-                                        onClick={handleSaveSummaries}
-                                        disabled={saving}
-                                        className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
-                                    >
+                                <div className="flex justify-end pt-3 mt-3 border-t border-gray-200 dark:border-gray-700">
+                                    <button type="button" onClick={handleSaveSummaries} disabled={saving}
+                                        className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2">
                                         {saving && <ArrowPathIcon className="h-4 w-4 animate-spin" />}
                                         {saving ? 'Saving...' : 'Save Summaries'}
                                     </button>
                                 </div>
                             )}
                         </div>
-                    )}
-                </div>
 
-                {/* Articles Section */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                    <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-                        <div className="flex items-center justify-between">
-                            <h2 className="font-semibold text-gray-900 dark:text-white">Articles</h2>
-                            {/* Pipeline Stats - Original vs Current */}
-                            <div className="flex items-center gap-6 text-sm">
-                                {/* Original Pipeline Stats */}
-                                <div className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
-                                    <span className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500 mr-2">Pipeline:</span>
-                                    <span className="font-medium text-gray-700 dark:text-gray-300" title="Total articles retrieved">
-                                        {stats.pipeline_included + stats.pipeline_filtered + stats.pipeline_duplicates}
-                                    </span>
-                                    <span className="text-gray-400">→</span>
-                                    <span className="text-gray-500" title={`${stats.pipeline_duplicates} duplicates removed`}>
-                                        -{stats.pipeline_duplicates} dup
-                                    </span>
-                                    <span className="text-gray-400">→</span>
-                                    <span className="text-gray-500" title={`${stats.pipeline_filtered} filtered out`}>
-                                        -{stats.pipeline_filtered} filt
-                                    </span>
-                                    <span className="text-gray-400">→</span>
-                                    <span className="font-medium text-gray-700 dark:text-gray-300" title="Pipeline included">
-                                        {stats.pipeline_included}
-                                    </span>
+                        {/* Articles Section */}
+                        <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                            <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+                                <div className="flex items-center gap-2">
+                                    <button type="button" onClick={() => setActiveTab('included')}
+                                        className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                            activeTab === 'included' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                                            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                        }`}>
+                                        Included <span className="ml-1.5 px-1.5 py-0.5 text-xs rounded-full bg-green-200 dark:bg-green-800 text-green-800 dark:text-green-200">{includedArticles.length}</span>
+                                    </button>
+                                    <button type="button" onClick={() => setActiveTab('filtered_out')}
+                                        className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                            activeTab === 'filtered_out' ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+                                            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                        }`}>
+                                        Filtered Out <span className="ml-1.5 px-1.5 py-0.5 text-xs rounded-full bg-red-200 dark:bg-red-800 text-red-800 dark:text-red-200">{filteredArticles.length}</span>
+                                    </button>
+                                    <button type="button" onClick={() => setActiveTab('curated')}
+                                        className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                            activeTab === 'curated' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                                            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                                        }`}>
+                                        Curated <span className="ml-1.5 px-1.5 py-0.5 text-xs rounded-full bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200">{curationData.curated_articles.length}</span>
+                                    </button>
                                 </div>
-                                {/* Curator Changes */}
-                                {(stats.curator_added > 0 || stats.curator_removed > 0) && (
-                                    <>
-                                        <div className="h-4 w-px bg-gray-300 dark:bg-gray-600" />
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">Curated:</span>
-                                            {stats.curator_added > 0 && (
-                                                <span className="text-green-600 dark:text-green-400">+{stats.curator_added}</span>
+                            </div>
+
+                            <div className="p-4 space-y-3">
+                                {/* Included tab */}
+                                {activeTab === 'included' && (() => {
+                                    const articlesByCategory = categories.map(cat => ({
+                                        ...cat,
+                                        articles: includedArticles.filter(a => a.presentation_categories?.includes(cat.id)),
+                                    })).filter(cat => cat.articles.length > 0);
+                                    const uncategorizedArticles = includedArticles.filter(a => !a.presentation_categories || a.presentation_categories.length === 0);
+                                    let globalRank = 0;
+                                    return (
+                                        <div className="space-y-6">
+                                            {articlesByCategory.map((cat) => (
+                                                <div key={cat.id}>
+                                                    <div className="flex items-center gap-3 mb-3 pb-2 border-b border-gray-200 dark:border-gray-700">
+                                                        <h3 className="font-semibold text-gray-900 dark:text-white">{cat.name}</h3>
+                                                        <span className="px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-full">
+                                                            {cat.articles.length} article{cat.articles.length !== 1 ? 's' : ''}
+                                                        </span>
+                                                    </div>
+                                                    <div className="space-y-3">
+                                                        {cat.articles.map((article) => { globalRank++; return (
+                                                            <IncludedArticleCard key={article.article_id} article={article} ranking={globalRank} categories={categories}
+                                                                expanded={expandedArticle === article.article_id} isProcessing={processingArticleId === article.article_id}
+                                                                isSavingCategory={savingCategoryArticleId === article.article_id}
+                                                                onToggleExpand={() => setExpandedArticle(expandedArticle === article.article_id ? null : article.article_id)}
+                                                                onExclude={() => handleExcludeArticle(article)} onCategoryChange={(newCat) => handleCategoryChange(article, newCat)}
+                                                                onSaveNotes={article.wip_article_id ? (notes) => handleSaveCurationNotes(article.wip_article_id!, notes) : undefined}
+                                                                onSaveAiSummary={(summary) => handleSaveAiSummary(article.article_id, summary)}
+                                                                onRegenerateAiSummary={() => handleRegenerateArticleSummary(article.article_id)} />
+                                                        ); })}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            {uncategorizedArticles.length > 0 && (
+                                                <div>
+                                                    <div className="flex items-center gap-3 mb-3 pb-2 border-b border-amber-200 dark:border-amber-800">
+                                                        <h3 className="font-semibold text-amber-700 dark:text-amber-300">Uncategorized</h3>
+                                                        <span className="px-2 py-0.5 text-xs font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-full">
+                                                            {uncategorizedArticles.length} need categorization
+                                                        </span>
+                                                    </div>
+                                                    <div className="space-y-3">
+                                                        {uncategorizedArticles.map((article) => { globalRank++; return (
+                                                            <IncludedArticleCard key={article.article_id} article={article} ranking={globalRank} categories={categories}
+                                                                expanded={expandedArticle === article.article_id} isProcessing={processingArticleId === article.article_id}
+                                                                isSavingCategory={savingCategoryArticleId === article.article_id}
+                                                                onToggleExpand={() => setExpandedArticle(expandedArticle === article.article_id ? null : article.article_id)}
+                                                                onExclude={() => handleExcludeArticle(article)} onCategoryChange={(newCat) => handleCategoryChange(article, newCat)}
+                                                                onSaveNotes={article.wip_article_id ? (notes) => handleSaveCurationNotes(article.wip_article_id!, notes) : undefined}
+                                                                onSaveAiSummary={(summary) => handleSaveAiSummary(article.article_id, summary)}
+                                                                onRegenerateAiSummary={() => handleRegenerateArticleSummary(article.article_id)} />
+                                                        ); })}
+                                                    </div>
+                                                </div>
                                             )}
-                                            {stats.curator_removed > 0 && (
-                                                <span className="text-red-600 dark:text-red-400">−{stats.curator_removed}</span>
-                                            )}
-                                            <span className="text-gray-300 dark:text-gray-600">→</span>
-                                            <span className="font-medium text-gray-700 dark:text-gray-300">{stats.current_included} current</span>
+                                            {includedArticles.length === 0 && <div className="text-center py-8 text-gray-500">No articles included</div>}
                                         </div>
-                                    </>
+                                    );
+                                })()}
+
+                                {/* Filtered Out tab */}
+                                {activeTab === 'filtered_out' && (filteredArticles.length === 0
+                                    ? <div className="text-center py-8 text-gray-500">No filtered articles</div>
+                                    : [...filteredArticles].sort((a, b) => (b.filter_score ?? 0) - (a.filter_score ?? 0)).map((article) => (
+                                        <FilteredArticleCard key={article.wip_article_id} article={article} categories={categories}
+                                            expanded={expandedArticle === article.wip_article_id} isProcessing={processingArticleId === article.wip_article_id}
+                                            onToggleExpand={() => setExpandedArticle(expandedArticle === article.wip_article_id ? null : article.wip_article_id)}
+                                            onInclude={(categoryId) => handleIncludeArticle(article, categoryId)}
+                                            onSaveNotes={(notes) => handleSaveCurationNotes(article.wip_article_id, notes)} />
+                                    ))
+                                )}
+
+                                {/* Curated tab */}
+                                {activeTab === 'curated' && (curationData.curated_articles.length === 0
+                                    ? <div className="text-center py-8 text-gray-500 dark:text-gray-400"><CheckCircleIcon className="h-12 w-12 mx-auto mb-3 opacity-50" /><p>No manual changes yet</p></div>
+                                    : curationData.curated_articles.map((article) => {
+                                        const isIncluded = article.curator_included;
+                                        const isUndoing = undoing === article.wip_article_id;
+                                        const pubmedUrl = article.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${article.pmid}/` : null;
+                                        return (
+                                            <div key={article.wip_article_id} className="p-4 border border-blue-200 dark:border-blue-800 rounded-lg bg-blue-50 dark:bg-blue-900/20">
+                                                <div className="flex items-start justify-between gap-4">
+                                                    <div className="flex-1 min-w-0">
+                                                        <span className={`inline-block mb-2 px-2 py-0.5 text-xs font-medium rounded ${
+                                                            isIncluded ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+                                                        }`}>{isIncluded ? 'Manually Included' : 'Manually Excluded'}</span>
+                                                        {pubmedUrl ? (
+                                                            <a href={pubmedUrl} target="_blank" rel="noopener noreferrer"
+                                                                className="block font-medium text-blue-600 dark:text-blue-400 hover:underline">{article.title}</a>
+                                                        ) : (
+                                                            <h4 className="font-medium text-gray-900 dark:text-white">{article.title}</h4>
+                                                        )}
+                                                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                                                            {article.authors?.join(', ')} &bull; {article.journal} &bull; {getYearString(article.pub_year)}
+                                                        </p>
+                                                    </div>
+                                                    <button type="button" onClick={() => handleResetCuration(article)} disabled={isUndoing}
+                                                        className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-white dark:hover:bg-gray-700 disabled:opacity-50">
+                                                        {isUndoing ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <ArrowUturnLeftIcon className="h-4 w-4" />}
+                                                        {isUndoing ? 'Resetting...' : 'Undo'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
                                 )}
                             </div>
                         </div>
-
-                        {/* Tabs */}
-                        <div className="flex items-center gap-2 mt-4">
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('included')}
-                                className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                                    activeTab === 'included'
-                                        ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                        : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                }`}
-                            >
-                                Included
-                                <span className="ml-2 px-1.5 py-0.5 text-xs rounded-full bg-green-200 dark:bg-green-800 text-green-800 dark:text-green-200">
-                                    {includedArticles.length}
-                                </span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('filtered_out')}
-                                className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                                    activeTab === 'filtered_out'
-                                        ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                                        : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                }`}
-                            >
-                                Filtered Out
-                                <span className="ml-2 px-1.5 py-0.5 text-xs rounded-full bg-red-200 dark:bg-red-800 text-red-800 dark:text-red-200">
-                                    {filteredArticles.length}
-                                </span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('curated')}
-                                className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
-                                    activeTab === 'curated'
-                                        ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
-                                        : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                }`}
-                            >
-                                Curated
-                                <span className="ml-2 px-1.5 py-0.5 text-xs rounded-full bg-blue-200 dark:bg-blue-800 text-blue-800 dark:text-blue-200">
-                                    {curationData.curated_articles.length}
-                                </span>
-                            </button>
-
-                            {/* View toggle for Included tab */}
-                            {activeTab === 'included' && (
-                                <>
-                                    <div className="flex-1" />
-                                    <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
-                                        <button
-                                            type="button"
-                                            onClick={() => setIncludedViewMode('list')}
-                                            className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
-                                                includedViewMode === 'list'
-                                                    ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
-                                                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                                            }`}
-                                        >
-                                            List
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setIncludedViewMode('preview')}
-                                            className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
-                                                includedViewMode === 'preview'
-                                                    ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm'
-                                                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                                            }`}
-                                        >
-                                            Report Preview
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Article List */}
-                    <div className="p-4 space-y-3">
-                        {/* Included tab - List view grouped by category */}
-                        {activeTab === 'included' && includedViewMode === 'list' && (() => {
-                            // Group articles by category
-                            const articlesByCategory = categories.map(cat => ({
-                                ...cat,
-                                articles: includedArticles.filter(a =>
-                                    a.presentation_categories?.includes(cat.id)
-                                ),
-                            })).filter(cat => cat.articles.length > 0);
-
-                            // Find uncategorized articles
-                            const uncategorizedArticles = includedArticles.filter(a =>
-                                !a.presentation_categories || a.presentation_categories.length === 0
-                            );
-
-                            // Track global ranking across categories
-                            let globalRank = 0;
-
-                            return (
-                                <div className="space-y-6">
-                                    {/* Categorized articles */}
-                                    {articlesByCategory.map((cat) => (
-                                        <div key={cat.id}>
-                                            {/* Category header */}
-                                            <div className="flex items-center gap-3 mb-3 pb-2 border-b border-gray-200 dark:border-gray-700">
-                                                <h3 className="font-semibold text-gray-900 dark:text-white">
-                                                    {cat.name}
-                                                </h3>
-                                                <span className="px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-full">
-                                                    {cat.articles.length} article{cat.articles.length !== 1 ? 's' : ''}
-                                                </span>
-                                            </div>
-                                            {/* Articles in this category */}
-                                            <div className="space-y-3">
-                                                {cat.articles.map((article) => {
-                                                    globalRank++;
-                                                    return (
-                                                        <IncludedArticleCard
-                                                            key={article.article_id}
-                                                            article={article}
-                                                            ranking={globalRank}
-                                                            categories={categories}
-                                                            expanded={expandedArticle === article.article_id}
-                                                            isProcessing={processingArticleId === article.article_id}
-                                                            isSavingCategory={savingCategoryArticleId === article.article_id}
-                                                            onToggleExpand={() => setExpandedArticle(expandedArticle === article.article_id ? null : article.article_id)}
-                                                            onExclude={() => handleExcludeArticle(article)}
-                                                            onCategoryChange={(newCat) => handleCategoryChange(article, newCat)}
-                                                            onSaveNotes={article.wip_article_id ? (notes) => handleSaveCurationNotes(article.wip_article_id!, notes) : undefined}
-                                                            onSaveAiSummary={(summary) => handleSaveAiSummary(article.article_id, summary)}
-                                                            onRegenerateAiSummary={() => handleRegenerateArticleSummary(article.article_id)}
-                                                        />
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                    ))}
-
-                                    {/* Uncategorized articles */}
-                                    {uncategorizedArticles.length > 0 && (
-                                        <div>
-                                            {/* Uncategorized header */}
-                                            <div className="flex items-center gap-3 mb-3 pb-2 border-b border-amber-200 dark:border-amber-800">
-                                                <h3 className="font-semibold text-amber-700 dark:text-amber-300">
-                                                    Uncategorized
-                                                </h3>
-                                                <span className="px-2 py-0.5 text-xs font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-full">
-                                                    {uncategorizedArticles.length} article{uncategorizedArticles.length !== 1 ? 's' : ''} need categorization
-                                                </span>
-                                            </div>
-                                            {/* Uncategorized articles */}
-                                            <div className="space-y-3">
-                                                {uncategorizedArticles.map((article) => {
-                                                    globalRank++;
-                                                    return (
-                                                        <IncludedArticleCard
-                                                            key={article.article_id}
-                                                            article={article}
-                                                            ranking={globalRank}
-                                                            categories={categories}
-                                                            expanded={expandedArticle === article.article_id}
-                                                            isProcessing={processingArticleId === article.article_id}
-                                                            isSavingCategory={savingCategoryArticleId === article.article_id}
-                                                            onToggleExpand={() => setExpandedArticle(expandedArticle === article.article_id ? null : article.article_id)}
-                                                            onExclude={() => handleExcludeArticle(article)}
-                                                            onCategoryChange={(newCat) => handleCategoryChange(article, newCat)}
-                                                            onSaveNotes={article.wip_article_id ? (notes) => handleSaveCurationNotes(article.wip_article_id!, notes) : undefined}
-                                                            onSaveAiSummary={(summary) => handleSaveAiSummary(article.article_id, summary)}
-                                                            onRegenerateAiSummary={() => handleRegenerateArticleSummary(article.article_id)}
-                                                        />
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })()}
-
-                        {/* Included tab - Report Preview */}
-                        {activeTab === 'included' && includedViewMode === 'preview' && (
-                            <ReportPreviewContent
-                                report={report}
-                                categories={categories}
-                                includedArticles={includedArticles}
-                                editedName={editedName}
-                                editedSummary={editedSummary}
-                                highlights={report.highlights || []}
-                            />
-                        )}
-
-                        {activeTab === 'filtered_out' && [...filteredArticles]
-                            .sort((a, b) => (b.filter_score ?? 0) - (a.filter_score ?? 0))
-                            .map((article) => (
-                            <FilteredArticleCard
-                                key={article.wip_article_id}
-                                article={article}
-                                categories={categories}
-                                expanded={expandedArticle === article.wip_article_id}
-                                isProcessing={processingArticleId === article.wip_article_id}
-                                onToggleExpand={() => setExpandedArticle(expandedArticle === article.wip_article_id ? null : article.wip_article_id)}
-                                onInclude={(categoryId) => handleIncludeArticle(article, categoryId)}
-                                onSaveNotes={(notes) => handleSaveCurationNotes(article.wip_article_id, notes)}
-                            />
-                        ))}
-
-                        {activeTab === 'curated' && (
-                            curationData.curated_articles.length === 0 ? (
-                                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                                    <CheckCircleIcon className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                                    <p>No manual changes yet</p>
-                                    <p className="text-sm mt-1">Articles you include or exclude will appear here</p>
-                                </div>
-                            ) : (
-                                curationData.curated_articles.map((article) => {
-                                    const isIncluded = article.curator_included;
-                                    const isUndoing = undoing === article.wip_article_id;
-                                    const pubmedUrl = article.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${article.pmid}/` : null;
-
-                                    return (
-                                        <div key={article.wip_article_id} className="p-4 border border-blue-200 dark:border-blue-800 rounded-lg bg-blue-50 dark:bg-blue-900/20">
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex items-center gap-2 mb-2">
-                                                        <span className={`px-2 py-0.5 text-xs font-medium rounded ${
-                                                            isIncluded
-                                                                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                                                                : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                                                        }`}>
-                                                            {isIncluded ? 'Manually Included' : 'Manually Excluded'}
-                                                        </span>
-                                                    </div>
-                                                    {pubmedUrl ? (
-                                                        <a
-                                                            href={pubmedUrl}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline inline-flex items-center gap-1 group"
-                                                        >
-                                                            {article.title}
-                                                            <ArrowTopRightOnSquareIcon className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
-                                                        </a>
-                                                    ) : (
-                                                        <h4 className="font-medium text-gray-900 dark:text-white">
-                                                            {article.title}
-                                                        </h4>
-                                                    )}
-                                                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                                        {article.authors?.join(', ')} &bull; {article.journal} &bull; {getYearString(article.pub_year)}
-                                                        {article.pmid && (
-                                                            <span className="ml-2 text-gray-400">PMID: {article.pmid}</span>
-                                                        )}
-                                                    </p>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleResetCuration(article)}
-                                                    disabled={isUndoing}
-                                                    className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-white dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                                                    title="Reset to pipeline's original decision"
-                                                >
-                                                    {isUndoing ? (
-                                                        <ArrowPathIcon className="h-4 w-4 animate-spin" />
-                                                    ) : (
-                                                        <ArrowUturnLeftIcon className="h-4 w-4" />
-                                                    )}
-                                                    {isUndoing ? 'Resetting...' : 'Undo'}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    );
-                                })
-                            )
-                        )}
-
-                        {activeTab === 'included' && includedArticles.length === 0 && (
-                            <div className="text-center py-8 text-gray-500">
-                                No articles included in this report
-                            </div>
-                        )}
-
-                        {activeTab === 'filtered_out' && filteredArticles.length === 0 && (
-                            <div className="text-center py-8 text-gray-500">
-                                No filtered articles
-                            </div>
-                        )}
-                    </div>
-                </div>
+                    </>
+                )}
             </div>
 
             {/* Reject Modal */}
@@ -1099,6 +886,7 @@ function ReportPreviewContent({
     editedName: string;
     editedSummary: string;
     highlights: Array<{ article_id?: number; headline: string; takeaway: string; article_ref?: { first_author: string; journal: string; pub_date: string } }>;
+    groupByCategory?: boolean;
 }) {
     // Group articles by category
     const articlesByCategory = categories.map(cat => ({
@@ -1159,54 +947,43 @@ function ReportPreviewContent({
                 </div>
             )}
 
-            {/* Categories with Articles */}
-            {articlesByCategory.map((cat) => (
-                <div key={cat.id} className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-                    <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
-                        {cat.name}
-                        <span className="ml-2 text-sm font-normal text-gray-500">
-                            ({cat.articles.length} articles)
-                        </span>
+            {/* Articles — grouped by category or flat */}
+            {groupByCategory ? (
+                <>
+                    {articlesByCategory.map((cat) => (
+                        <div key={cat.id} className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                            <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
+                                {cat.name}
+                                <span className="ml-2 text-sm font-normal text-gray-500">({cat.articles.length} articles)</span>
+                            </h2>
+                            <div className="space-y-3">
+                                {cat.articles.map((article, idx) => (
+                                    <PreviewArticleItem key={article.article_id} article={article} index={idx + 1} />
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                    {uncategorizedArticles.length > 0 && (
+                        <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-amber-50 dark:bg-amber-900/10">
+                            <h2 className="text-base font-semibold text-amber-800 dark:text-amber-200 mb-2">
+                                Uncategorized <span className="text-sm font-normal text-amber-600 dark:text-amber-400">({uncategorizedArticles.length})</span>
+                            </h2>
+                            <div className="space-y-3">
+                                {uncategorizedArticles.map((article, idx) => (
+                                    <PreviewArticleItem key={article.article_id} article={article} index={idx + 1} />
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </>
+            ) : (
+                <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3">
+                        All Articles <span className="text-sm font-normal text-gray-500">({includedArticles.length})</span>
                     </h2>
                     <div className="space-y-3">
-                        {cat.articles.map((article, idx) => (
-                            <div key={article.article_id} className="pl-3 border-l-2 border-blue-200 dark:border-blue-800">
-                                <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-                                    {idx + 1}. {article.title}
-                                </h3>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                    {article.authors?.join(', ')} &bull; {article.journal} &bull; {getYearString(article.pub_year)}
-                                </p>
-                                {article.ai_summary && (
-                                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                                        {article.ai_summary}
-                                    </p>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            ))}
-
-            {/* Uncategorized Articles */}
-            {uncategorizedArticles.length > 0 && (
-                <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-amber-50 dark:bg-amber-900/10">
-                    <h2 className="text-base font-semibold text-amber-800 dark:text-amber-200 mb-2">
-                        Uncategorized
-                        <span className="ml-2 text-sm font-normal text-amber-600 dark:text-amber-400">
-                            ({uncategorizedArticles.length} articles need categorization)
-                        </span>
-                    </h2>
-                    <div className="space-y-3">
-                        {uncategorizedArticles.map((article, idx) => (
-                            <div key={article.article_id} className="pl-3 border-l-2 border-amber-300 dark:border-amber-700">
-                                <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-                                    {idx + 1}. {article.title}
-                                </h3>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                    {article.authors?.join(', ')} &bull; {article.journal} &bull; {getYearString(article.pub_year)}
-                                </p>
-                            </div>
+                        {includedArticles.map((article, idx) => (
+                            <PreviewArticleItem key={article.article_id} article={article} index={idx + 1} />
                         ))}
                     </div>
                 </div>
@@ -1216,6 +993,23 @@ function ReportPreviewContent({
             <div className="px-6 py-3 bg-gray-50 dark:bg-gray-900/50 text-center text-xs text-gray-500 dark:text-gray-400 rounded-b-lg">
                 Generated by Knowledge Horizon Research Platform
             </div>
+        </div>
+    );
+}
+
+// Shared article item for preview mode
+function PreviewArticleItem({ article, index }: { article: CurationIncludedArticle; index: number }) {
+    return (
+        <div className="pl-3 border-l-2 border-blue-200 dark:border-blue-800">
+            <h3 className="text-sm font-medium text-gray-900 dark:text-white">
+                {index}. {article.title}
+            </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {article.authors?.join(', ')} &bull; {article.journal} &bull; {getYearString(article.pub_year)}
+            </p>
+            {article.ai_summary && (
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{article.ai_summary}</p>
+            )}
         </div>
     );
 }
