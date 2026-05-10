@@ -10,10 +10,11 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ClipboardDocumentIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon, ChevronUpIcon, BeakerIcon, ArrowsPointingOutIcon, ArrowsPointingInIcon, TrashIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { RetrievalConfig, SemanticFilter, ResearchStream, Report } from '../../types';
+import { RetrievalConfig, SemanticFilter, ResearchStream, Report, ModelInfo, ModelConfig, DEFAULT_MODEL_CONFIG } from '../../types';
 import { promptTestingApi, SlugInfo } from '../../lib/api/promptTestingApi';
 import { retrievalTestingApi, FilterResultItem } from '../../lib/api/retrievalTestingApi';
 import { reportApi } from '../../lib/api/reportApi';
+import { llmApi } from '../../lib/api/llmApi';
 import { getPipelineAnalytics, type WipArticleAnalytics } from '../../lib/api/curationApi';
 import { copyToClipboard } from '../../lib/utils/clipboard';
 import { useResearchStream } from '../../context/ResearchStreamContext';
@@ -103,6 +104,13 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
     // Right-side results pane mode — same pattern as synthesize editor
     const [resultsPaneMode, setResultsPaneMode] = useState<'collapsed' | 'side' | 'full'>('collapsed');
 
+    // Model selector state — mirrors the synthesize/categorize forms.
+    // When useStreamModel is true, the test runs with the stream's saved
+    // semantic-filter config; otherwise it runs with customModelConfig.
+    const [useStreamModel, setUseStreamModel] = useState(true);
+    const [customModelConfig, setCustomModelConfig] = useState<ModelConfig>({ ...DEFAULT_MODEL_CONFIG });
+    const [availableModels, setAvailableModels] = useState<ModelInfo[]>([]);
+
     // Bulk-test modal state ("Test on entire report")
     const [bulkModalOpen, setBulkModalOpen] = useState(false);
     const [bulkRunning, setBulkRunning] = useState(false);
@@ -161,6 +169,22 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                 console.error('Failed to load semantic filter slugs:', err);
             });
     }, []);
+
+    // Fetch available models for the custom-model picker
+    useEffect(() => {
+        llmApi.getModels()
+            .then(res => setAvailableModels(res.models))
+            .catch(err => console.error('Failed to fetch models:', err));
+    }, []);
+
+    // The LLM config the next test should use. Stream config when the
+    // checkbox is on; custom config otherwise.
+    const effectiveLLMConfig = (): ModelConfig | undefined => {
+        if (useStreamModel) {
+            return stream?.llm_config?.semantic_filter ?? undefined;
+        }
+        return customModelConfig;
+    };
 
     // Keep the selected query valid as queries change
     useEffect(() => {
@@ -242,13 +266,12 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
         setTesting(true);
         setTestError(null);
         try {
-            const llmConfig = stream?.llm_config?.semantic_filter ?? undefined;
             const response = await retrievalTestingApi.testFilter({
                 articles: [wipToCanonical(article)] as any,
                 prompt: filter.prompt,
                 threshold: filter.threshold,
                 output_type: 'number',
-                llm_config: llmConfig,
+                llm_config: effectiveLLMConfig(),
             });
 
             const r = response.results[0];
@@ -308,13 +331,12 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
         setBulkRows([]);
         setBulkSummary(null);
         try {
-            const llmConfig = stream?.llm_config?.semantic_filter ?? undefined;
             const response = await retrievalTestingApi.testFilter({
                 articles: wipForQuery.map(wipToCanonical) as any,
                 prompt: filter.prompt,
                 threshold: filter.threshold,
                 output_type: 'number',
-                llm_config: llmConfig,
+                llm_config: effectiveLLMConfig(),
             });
 
             const newByKey = new Map<string, FilterResultItem>();
@@ -698,6 +720,72 @@ export default function SemanticFilterForm({ retrievalConfig, onChange, canModif
                                     {testing ? 'Running…' : 'Run test'}
                                 </button>
                             </div>
+
+                            {/* Model row — same shape as synthesize/categorize */}
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                                    <input
+                                        type="checkbox"
+                                        checked={useStreamModel}
+                                        onChange={(e) => setUseStreamModel(e.target.checked)}
+                                        className="rounded border-gray-300 dark:border-gray-600 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    Use stream model
+                                    {useStreamModel && (
+                                        <span className="text-gray-400">
+                                            ({stream?.llm_config?.semantic_filter?.model_id || 'default'})
+                                        </span>
+                                    )}
+                                </label>
+                                {!useStreamModel && (
+                                    <div className="flex items-center gap-2 pl-3 border-l border-gray-300 dark:border-gray-600">
+                                        <select
+                                            value={customModelConfig.model_id}
+                                            onChange={(e) => setCustomModelConfig(prev => ({ ...prev, model_id: e.target.value }))}
+                                            className="px-2 py-1.5 text-sm text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800"
+                                        >
+                                            {availableModels.map(m => (
+                                                <option key={m.model_id} value={m.model_id}>{m.display_name}</option>
+                                            ))}
+                                        </select>
+                                        {availableModels.find(m => m.model_id === customModelConfig.model_id)?.supports_reasoning_effort ? (
+                                            <select
+                                                value={customModelConfig.reasoning_effort || 'medium'}
+                                                onChange={(e) => setCustomModelConfig(prev => ({ ...prev, reasoning_effort: e.target.value as any, temperature: undefined }))}
+                                                className="px-2 py-1.5 text-sm text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800"
+                                                title="Reasoning Effort"
+                                            >
+                                                <option value="minimal">Minimal</option>
+                                                <option value="low">Low</option>
+                                                <option value="medium">Medium</option>
+                                                <option value="high">High</option>
+                                            </select>
+                                        ) : (
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="2"
+                                                step="0.1"
+                                                value={customModelConfig.temperature ?? 0}
+                                                onChange={(e) => setCustomModelConfig(prev => ({ ...prev, temperature: parseFloat(e.target.value), reasoning_effort: undefined }))}
+                                                className="w-16 px-2 py-1.5 text-sm text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800"
+                                                title="Temperature"
+                                            />
+                                        )}
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max="16000"
+                                            placeholder="Max tokens"
+                                            value={customModelConfig.max_tokens || ''}
+                                            onChange={(e) => setCustomModelConfig(prev => ({ ...prev, max_tokens: e.target.value ? parseInt(e.target.value, 10) : undefined }))}
+                                            className="w-24 px-2 py-1.5 text-sm text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 placeholder:text-gray-400"
+                                            title="Max Tokens"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+
                             <p className="text-[11px] text-gray-500 dark:text-gray-400">
                                 Pick a single article to test the prompt against. Result appears below with rendered prompts, the LLM's
                                 reasoning, and the score. From the result you can also test the prompt against the entire report.

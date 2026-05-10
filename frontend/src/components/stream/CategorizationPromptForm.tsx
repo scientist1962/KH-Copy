@@ -38,6 +38,7 @@ import { researchStreamApi } from '../../lib/api/researchStreamApi';
 import { reportApi } from '../../lib/api/reportApi';
 import { llmApi } from '../../lib/api/llmApi';
 import { Report, ResearchStream, ModelInfo, ModelConfig, DEFAULT_MODEL_CONFIG } from '../../types';
+import type { ReportArticle } from '../../types/report';
 import { copyToClipboard } from '../../lib/utils/clipboard';
 import { showErrorToast, showSuccessToast } from '../../lib/errorToast';
 
@@ -71,6 +72,8 @@ export default function CategorizationPromptForm({ streamId, stream }: Categoriz
     const [reports, setReports] = useState<Report[]>([]);
     const [selectedReportId, setSelectedReportId] = useState<number | null>(null);
     const [selectedArticleIndex, setSelectedArticleIndex] = useState<number>(0);
+    const [reportArticles, setReportArticles] = useState<ReportArticle[]>([]);
+    const [loadingArticles, setLoadingArticles] = useState(false);
     const [pastedData, setPastedData] = useState('');
     const [isTesting, setIsTesting] = useState(false);
     const [useStreamModel, setUseStreamModel] = useState(true);
@@ -110,6 +113,34 @@ export default function CategorizationPromptForm({ streamId, stream }: Categoriz
         };
         fetchModels();
     }, []);
+
+    // Load the visible articles for the currently selected report so the
+    // article picker can show recognizable titles instead of bare indices.
+    // Order must match association_service.get_visible_for_report (which is
+    // what the backend categorization-test endpoint indexes into).
+    useEffect(() => {
+        if (!selectedReportId) {
+            setReportArticles([]);
+            return;
+        }
+        let cancelled = false;
+        setLoadingArticles(true);
+        reportApi.getReportWithArticles(selectedReportId)
+            .then(res => {
+                if (cancelled) return;
+                setReportArticles(res.articles ?? []);
+                setSelectedArticleIndex(0);
+            })
+            .catch(err => {
+                if (cancelled) return;
+                console.error('Failed to load report articles:', err);
+                setReportArticles([]);
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingArticles(false);
+            });
+        return () => { cancelled = true; };
+    }, [selectedReportId]);
 
     const loadData = async () => {
         setLoading(true);
@@ -587,6 +618,17 @@ export default function CategorizationPromptForm({ streamId, stream }: Categoriz
                                         </span>
                                     </div>
                                 ))}
+
+                                {/* Output Format — what the LLM returns for each article */}
+                                <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
+                                    <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Output Format</span>
+                                    <div className="mt-2 space-y-1 font-mono text-[10px] text-gray-600 dark:text-gray-400">
+                                        <p><span className="text-gray-500">category_id:</span> string | null</p>
+                                    </div>
+                                    <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                                        <span className="font-mono">null</span> is allowed when no category fits.
+                                    </p>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -611,7 +653,7 @@ export default function CategorizationPromptForm({ streamId, stream }: Categoriz
                     <div className="flex flex-col flex-1 min-h-0 mb-4">
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 flex-shrink-0">
                             User Prompt Template
-                            <span className="text-gray-400 font-normal ml-2">(Use slugs like {'{title}'}, {'{categories_json}'})</span>
+                            <span className="text-gray-400 font-normal ml-2">(use slugs from the panel →)</span>
                         </label>
                         <textarea
                             value={prompt?.user_prompt_template || ''}
@@ -675,16 +717,26 @@ export default function CategorizationPromptForm({ streamId, stream }: Categoriz
                                             ))
                                         )}
                                     </select>
-                                    <div className="flex items-center gap-2">
-                                        <label className="text-sm text-gray-500 dark:text-gray-400">Article #</label>
-                                        <input
-                                            type="number"
-                                            min={0}
-                                            value={selectedArticleIndex}
-                                            onChange={(e) => setSelectedArticleIndex(Number(e.target.value))}
-                                            className="px-2 py-1.5 text-sm text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 w-20"
-                                        />
-                                    </div>
+                                    <select
+                                        value={selectedArticleIndex}
+                                        onChange={(e) => setSelectedArticleIndex(Number(e.target.value))}
+                                        disabled={loadingArticles || reportArticles.length === 0}
+                                        className="px-3 py-1.5 text-sm text-gray-900 dark:text-white border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 max-w-[28rem] disabled:opacity-50"
+                                    >
+                                        {loadingArticles && <option value={0}>Loading articles…</option>}
+                                        {!loadingArticles && reportArticles.length === 0 && (
+                                            <option value={0}>No articles in report</option>
+                                        )}
+                                        {!loadingArticles && reportArticles.map((a, i) => {
+                                            const title = (a.title || '(untitled)').slice(0, 90);
+                                            const pmid = a.pmid ? ` · PMID ${a.pmid}` : '';
+                                            return (
+                                                <option key={a.article_id} value={i}>
+                                                    {i + 1}. {title}{pmid}
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
                                 </div>
                             )}
                         </div>

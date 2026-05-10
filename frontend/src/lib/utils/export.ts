@@ -234,16 +234,17 @@ export function formatReportForClipboard(report: ReportWithArticles): string {
     lines.push(`Generated: ${new Date(report.created_at).toLocaleDateString()}`);
     lines.push(`Articles: ${report.articles.length}`);
 
-    if (report.enrichments?.executive_summary) {
+    if (report.enrichments?.highlights?.length > 0) {
+        lines.push('');
+        lines.push('--- Highlights ---');
+        report.enrichments.highlights.forEach((h: any, i: number) => {
+            lines.push(`${i + 1}. ${h.headline}`);
+            lines.push(`   ${h.takeaway}`);
+        });
+    } else if (report.enrichments?.executive_summary) {
         lines.push('');
         lines.push('--- Executive Summary ---');
         lines.push(report.enrichments.executive_summary);
-    }
-
-    if (report.key_highlights && report.key_highlights.length > 0) {
-        lines.push('');
-        lines.push('--- Key Highlights ---');
-        report.key_highlights.forEach(h => lines.push(`- ${h}`));
     }
 
     if (report.thematic_analysis) {
@@ -288,24 +289,21 @@ function buildReportPDFElement(report: ReportWithArticles): HTMLElement {
         : `Generated: ${new Date(report.created_at).toLocaleDateString()}`;
     root.appendChild(h('p', `${dateLine}  •  ${report.articles.length} articles`, 'font-size: 13px; color: #6b7280; margin: 0 0 20px 0;'));
 
-    // Executive Summary
-    if (report.enrichments?.executive_summary) {
+    // Highlights or Executive Summary
+    if (report.enrichments?.highlights?.length > 0) {
+        root.appendChild(h('h2', 'Highlights', 'font-size: 16px; font-weight: 600; margin: 0 0 6px 0; padding-top: 12px; border-top: 1px solid #e5e7eb;'));
+        const ol = document.createElement('ol');
+        ol.style.cssText = 'font-size: 13px; margin: 0 0 16px 0; padding-left: 20px;';
+        for (const hl of report.enrichments.highlights as any[]) {
+            const li = document.createElement('li');
+            li.style.cssText = 'margin-bottom: 8px;';
+            li.innerHTML = `<strong>${hl.headline}</strong><br/><span style="color: #6b7280;">${hl.takeaway}</span>`;
+            ol.appendChild(li);
+        }
+        root.appendChild(ol);
+    } else if (report.enrichments?.executive_summary) {
         root.appendChild(h('h2', 'Executive Summary', 'font-size: 16px; font-weight: 600; margin: 0 0 6px 0; padding-top: 12px; border-top: 1px solid #e5e7eb;'));
         root.appendChild(h('p', report.enrichments.executive_summary, 'font-size: 13px; white-space: pre-wrap; margin: 0 0 16px 0;'));
-    }
-
-    // Key Highlights
-    if (report.key_highlights && report.key_highlights.length > 0) {
-        root.appendChild(h('h2', 'Key Highlights', 'font-size: 16px; font-weight: 600; margin: 0 0 6px 0; padding-top: 12px; border-top: 1px solid #e5e7eb;'));
-        const ul = document.createElement('ul');
-        ul.style.cssText = 'font-size: 13px; margin: 0 0 16px 0; padding-left: 20px;';
-        for (const hl of report.key_highlights) {
-            const li = document.createElement('li');
-            li.textContent = hl;
-            li.style.cssText = 'margin-bottom: 4px;';
-            ul.appendChild(li);
-        }
-        root.appendChild(ul);
     }
 
     // Thematic Analysis

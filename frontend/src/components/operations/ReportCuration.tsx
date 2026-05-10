@@ -907,7 +907,7 @@ export default function ReportCuration() {
                                 includedArticles={includedArticles}
                                 editedName={editedName}
                                 editedSummary={editedSummary}
-                                editedCategorySummaries={editedCategorySummaries}
+                                highlights={report.highlights || []}
                             />
                         )}
 
@@ -1091,20 +1091,19 @@ function ReportPreviewContent({
     includedArticles,
     editedName,
     editedSummary,
-    editedCategorySummaries,
+    highlights,
 }: {
     report: { report_name: string; report_date: string | null };
     categories: CurationCategory[];
     includedArticles: CurationIncludedArticle[];
     editedName: string;
     editedSummary: string;
-    editedCategorySummaries: Record<string, string>;
+    highlights: Array<{ article_id?: number; headline: string; takeaway: string; article_ref?: { first_author: string; journal: string; pub_date: string } }>;
 }) {
     // Group articles by category
     const articlesByCategory = categories.map(cat => ({
         ...cat,
         articles: includedArticles.filter(a => a.presentation_categories?.includes(cat.id)),
-        summary: editedCategorySummaries[cat.id] || '',
     })).filter(cat => cat.articles.length > 0);
 
     // Find uncategorized articles
@@ -1124,15 +1123,41 @@ function ReportPreviewContent({
                 </p>
             </div>
 
-            {/* Executive Summary */}
-            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-                <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
-                    Executive Summary
-                </h2>
-                <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
-                    {editedSummary || 'No executive summary'}
-                </p>
-            </div>
+            {/* Highlights or Executive Summary */}
+            {highlights.length > 0 ? (
+                <div className="px-6 py-4 border-b border-orange-200 dark:border-orange-800/40 bg-orange-50/50 dark:bg-orange-900/10">
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-3">
+                        Highlights
+                    </h2>
+                    <div className="space-y-2">
+                        {highlights.map((h, idx) => (
+                            <div key={h.article_id || idx} className="flex items-start gap-2">
+                                <span className="text-orange-500 dark:text-orange-400 font-bold text-sm mt-0.5 flex-shrink-0">{idx + 1}.</span>
+                                <div>
+                                    <p className="font-semibold text-gray-900 dark:text-white text-sm">{h.headline}</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">{h.takeaway}</p>
+                                    {h.article_ref && (
+                                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                                            {h.article_ref.first_author}
+                                            {h.article_ref.journal && ` — ${h.article_ref.journal}`}
+                                            {h.article_ref.pub_date && `, ${h.article_ref.pub_date}`}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            ) : (
+                <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+                    <h2 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
+                        Executive Summary
+                    </h2>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
+                        {editedSummary || 'No executive summary'}
+                    </p>
+                </div>
+            )}
 
             {/* Categories with Articles */}
             {articlesByCategory.map((cat) => (
@@ -1143,11 +1168,6 @@ function ReportPreviewContent({
                             ({cat.articles.length} articles)
                         </span>
                     </h2>
-                    {cat.summary && (
-                        <p className="text-gray-600 dark:text-gray-400 mb-3 text-sm">
-                            {cat.summary}
-                        </p>
-                    )}
                     <div className="space-y-3">
                         {cat.articles.map((article, idx) => (
                             <div key={article.article_id} className="pl-3 border-l-2 border-blue-200 dark:border-blue-800">
