@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Article Viewer — Current State</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #1f2937; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tab-active {
+      border-bottom: 2px solid white;
+      color: #111827;
+      font-weight: 600;
+    }
+    .tab-inactive {
+      color: #6b7280;
+    }
+    .tab-inactive:hover {
+      color: #111827;
+      background: #f3f4f6;
+    }
+    [data-tab-content] { display: none; }
+    [data-tab-content].active { display: flex; flex-direction: column; height: 100%; }
+    .sidebar-item-active {
+      background: #dbeafe;
+      color: #1e3a5f;
+    }
+    .sidebar-item {
+      color: #374151;
+    }
+    .sidebar-item:hover {
+      background: #f3f4f6;
+    }
+    .details-content { display: none; }
+    .details-content.open { display: block; }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+  <!-- Modal -->
+  <div class="relative w-[95vw] h-[90vh] bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <div class="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-gray-200">
+      <div class="flex items-center gap-4">
+        <!-- Nav arrows -->
+        <div class="flex items-center gap-1">
+          <button class="p-1 rounded hover:bg-gray-100 opacity-30 cursor-not-allowed">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+          </button>
+          <span class="text-sm text-gray-500 min-w-[60px] text-center">1 / 12</span>
+          <button class="p-1 rounded hover:bg-gray-100">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </button>
+        </div>
+        <div>
+          <h2 class="text-lg font-semibold text-gray-900">Article Viewer</h2>
+          <p class="text-sm text-gray-500">Roundup Litigation — Wave 4 Report</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Star -->
+        <button class="p-2 rounded-lg hover:bg-gray-100 text-yellow-400" title="Star article">
+          <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/></svg>
+        </button>
+        <!-- Citation menu -->
+        <button class="p-2 rounded-lg hover:bg-gray-100 text-gray-500" title="Cite">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244"/></svg>
+        </button>
+        <!-- Close -->
+        <button class="p-2 rounded-lg hover:bg-gray-100">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+      <!-- Chat button -->
+      <button class="absolute bottom-6 left-[17rem] z-40 p-4 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700">
+        <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.848 2.771A49.144 49.144 0 0 1 12 2.25c2.43 0 4.817.178 7.152.52 1.978.292 3.348 2.024 3.348 3.97v6.02c0 1.946-1.37 3.678-3.348 3.97a48.901 48.901 0 0 1-3.476.383.39.39 0 0 0-.297.17l-2.755 4.133a.75.75 0 0 1-1.248 0l-2.755-4.133a.39.39 0 0 0-.297-.17 48.9 48.9 0 0 1-3.476-.384c-1.978-.29-3.348-2.024-3.348-3.97V6.741c0-1.946 1.37-3.68 3.348-3.97Z" clip-rule="evenodd"/></svg>
+      </button>
+
+      <!-- Left sidebar -->
+      <div class="w-64 flex-shrink-0 border-r border-gray-200 bg-gray-50 flex flex-col overflow-hidden">
+        <div class="flex-1 overflow-y-auto">
+          <div class="p-2">
+            <div class="flex items-center justify-between px-2 py-1">
+              <h3 class="text-xs font-medium text-gray-500 uppercase tracking-wide">Articles (12)</h3>
+            </div>
+            <div class="space-y-1">
+
+              <button class="w-full text-left px-3 py-2 rounded-md text-sm sidebar-item-active">
+                <div class="font-medium leading-tight line-clamp-2">Glyphosate exposure and non-Hodgkin lymphoma risk: a meta-analysis</div>
+                <div class="text-xs text-gray-500 mt-1">2023 • JAMA Oncology</div>
+              </button>
+
+              <button class="w-full text-left px-3 py-2 rounded-md text-sm sidebar-item">
+                <div class="font-medium leading-tight line-clamp-2">Agricultural pesticide use and lymphoma incidence in a prospective cohort</div>
+                <div class="text-xs text-gray-500 mt-1">2022 • Am J Epidemiology</div>
+              </button>
+
+              <button class="w-full text-left px-3 py-2 rounded-md text-sm sidebar-item">
+                <div class="font-medium leading-tight line-clamp-2">IARC Working Group evaluation of glyphosate carcinogenicity</div>
+                <div class="text-xs text-gray-500 mt-1">2015 • Lancet Oncol.</div>
+              </button>
+
+              <button class="w-full text-left px-3 py-2 rounded-md text-sm sidebar-item">
+                <div class="font-medium leading-tight line-clamp-2">Oxidative stress biomarkers in farm workers with chronic glyphosate...</div>
+                <div class="text-xs text-gray-500 mt-1">2021 • Environ. Health</div>
+              </button>
+
+              <button class="w-full text-left px-3 py-2 rounded-md text-sm sidebar-item">
+                <div class="font-medium leading-tight line-clamp-2">Dose-response relationship between glyphosate and genotoxicity markers</div>
+                <div class="text-xs text-gray-500 mt-1">2023 • Mutagenesis</div>
+              </button>
+
+              <button class="w-full text-left px-3 py-2 rounded-md text-sm sidebar-item">
+                <div class="font-medium leading-tight line-clamp-2">Regulatory re-evaluation of glyphosate: EPA 2020 assessment</div>
+                <div class="text-xs text-gray-500 mt-1">2020 • Reg. Toxicol.</div>
+              </button>
+
+              <button class="w-full text-left px-3 py-2 rounded-md text-sm sidebar-item">
+                <div class="font-medium leading-tight line-clamp-2">Meta-analysis of glyphosate and diffuse large B-cell lymphoma</div>
+                <div class="text-xs text-gray-500 mt-1">2019 • Blood</div>
+              </button>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main panel -->
+      <div class="flex-1 flex flex-col overflow-hidden bg-white">
+
+        <!-- Article header -->
+        <div class="flex-shrink-0 border-b border-gray-200 bg-gray-50 px-6 py-4">
+          <h1 class="text-xl font-bold text-gray-900 leading-tight">
+            Glyphosate exposure and non-Hodgkin lymphoma risk: a meta-analysis of observational studies
+          </h1>
+          <p class="mt-1.5 text-sm text-gray-600">
+            Zhang L, Rana I, Shaffer RM, Taioli E, Sheppard L
+          </p>
+          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span class="text-gray-700 font-medium">JAMA Oncology</span>
+            <span class="text-gray-500">March 2023</span>
+            <a href="#" class="text-blue-600 font-mono hover:underline flex items-center gap-1">
+              PMID: 36602776
+              <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+            </a>
+            <a href="#" class="text-blue-600 hover:underline flex items-center gap-1">
+              DOI: 10.1001/jamaoncol.2022.5689
+              <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+            </a>
+          </div>
+
+          <!-- Collapsible details -->
+          <div class="mt-3">
+            <button onclick="toggleDetails()" class="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700" id="details-toggle">
+              <svg id="details-chevron" class="h-4 w-4 transition-transform -rotate-90" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+              <span id="details-label">
+                Show details
+                <span class="ml-2 text-xs text-blue-500">relevance</span>
+                <span class="ml-2 text-xs text-purple-500">summary</span>
+                <span class="ml-2 text-xs text-gray-400">abstract</span>
+              </span>
+            </button>
+
+            <div class="details-content mt-3 space-y-3 max-h-[40vh] overflow-y-auto" id="details-panel">
+              <div class="p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
+                <p class="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1">Why This Article</p>
+                <p class="text-sm text-gray-700 leading-relaxed">This article provides direct epidemiological evidence linking glyphosate exposure to NHL risk and is frequently cited in plaintiff expert reports as establishing general causation.</p>
+              </div>
+              <div class="p-3 bg-purple-50 rounded-lg border-l-4 border-purple-400">
+                <p class="text-xs font-medium text-purple-600 uppercase tracking-wide mb-1">AI Summary</p>
+                <p class="text-sm text-gray-700 leading-relaxed">A systematic meta-analysis of observational studies finding a statistically significant 41% increased risk of non-Hodgkin lymphoma among those with high glyphosate exposure (OR 1.41, 95% CI 1.13–1.75). Results were consistent across subgroup analyses.</p>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Abstract</p>
+                <p class="text-sm text-gray-700 leading-relaxed">Background: Glyphosate-based herbicides are the most widely used herbicides worldwide. Epidemiological evidence on the association between glyphosate exposure and non-Hodgkin lymphoma (NHL) has been inconsistent. Objective: To conduct a systematic review and meta-analysis of observational studies examining the association between glyphosate exposure and NHL risk. Methods: We searched PubMed, Embase, and Web of Science for studies published through December 2022. Eligible studies reported risk estimates for NHL associated with glyphosate or glyphosate-based herbicide exposure. Results: We identified 14 studies (7 cohort, 7 case-control). The pooled odds ratio for NHL in the highest vs. lowest exposure category was 1.41 (95% CI, 1.13–1.75). Conclusions: High glyphosate exposure was associated with a statistically significant 41% increased risk of NHL.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab bar -->
+        <div class="flex-shrink-0 flex items-center gap-1 px-4 pt-3 border-b border-gray-200 bg-white" id="tab-bar">
+          <button onclick="switchTab('basics')" data-tab="basics" class="flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors tab-inactive">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+            Article Basics
+          </button>
+          <button onclick="switchTab('analysis')" data-tab="analysis" class="flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors tab-active border-b-2 border-blue-600 text-gray-900">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 1-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21a48.25 48.25 0 0 1-8.135-.687c-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
+            Litigation Implications
+          </button>
+          <button onclick="switchTab('enrichments')" data-tab="enrichments" class="flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors tab-inactive">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 0 1-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0 1 12 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-1.5-3.75v3.75m0 0H12m6.75 0v-3.75"/></svg>
+            Enrichments
+          </button>
+          <button onclick="switchTab('notes')" data-tab="notes" class="flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors tab-inactive">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/></svg>
+            Notes
+          </button>
+          <button onclick="switchTab('links')" data-tab="links" class="flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors tab-inactive">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244"/></svg>
+            Full Text
+          </button>
+          <button onclick="switchTab('resources')" data-tab="resources" class="flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors tab-inactive">
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25"/></svg>
+            Resources
+          </button>
+        </div>
+
+        <!-- Tab content -->
+        <div class="flex-1 overflow-y-auto">
+
+          <!-- Article Basics tab -->
+          <div data-tab-content="basics" class="p-6">
+            <div class="max-w-2xl text-sm text-gray-700">
+              <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Abstract</p>
+              <p class="leading-relaxed">Background: Glyphosate-based herbicides are the most widely used herbicides worldwide. Epidemiological evidence on the association between glyphosate exposure and non-Hodgkin lymphoma (NHL) has been inconsistent. Objective: To conduct a systematic review and meta-analysis of observational studies examining the association between glyphosate exposure and NHL risk. Methods: We searched PubMed, Embase, and Web of Science for studies published through December 2022. Results: We identified 14 studies (7 cohort, 7 case-control). The pooled odds ratio for NHL in the highest vs. lowest exposure category was 1.41 (95% CI, 1.13–1.75). Conclusions: High glyphosate exposure was associated with a statistically significant 41% increased risk of NHL.</p>
+            </div>
+          </div>
+
+          <!-- Analysis tab -->
+          <div data-tab-content="analysis" class="active p-6">
+            <div class="max-w-2xl space-y-6">
+              <!-- Stance badge -->
+              <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-2 px-3 py-1.5 bg-red-100 text-red-800 rounded-full text-sm font-semibold">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0 0 12 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 0 1-2.031.352 5.988 5.988 0 0 1-2.031-.352c-.483-.174-.711-.703-.589-1.202L18.75 4.97Zm-12.5 0 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 0 1-2.031.352 5.989 5.989 0 0 1-2.031-.352c-.483-.174-.711-.703-.589-1.202L6.25 4.97Z"/></svg>
+                  Supportive — Plaintiff
+                </span>
+                <span class="text-sm text-gray-500">Confidence: 87%</span>
+              </div>
+
+              <!-- Analysis text -->
+              <div class="prose prose-sm max-w-none text-gray-700">
+                <p>This meta-analysis presents strong epidemiological evidence supporting plaintiff claims of glyphosate-NHL causation. The pooled effect estimate (OR 1.41) and its 95% confidence interval (1.13–1.75) are statistically significant and consistent with general causation theories advanced by plaintiff experts.</p>
+                <p class="mt-3">The study's findings are likely to be cited prominently in expert reports and daubert briefings. Defense experts may challenge the heterogeneity across included studies and argue that confounding by other pesticide exposures is not adequately controlled.</p>
+              </div>
+
+              <!-- Key factors -->
+              <div>
+                <h4 class="text-sm font-semibold text-gray-700 mb-2">Key Factors</h4>
+                <ul class="space-y-1.5">
+                  <li class="flex items-start gap-2 text-sm text-gray-600">
+                    <span class="mt-0.5 h-4 w-4 text-red-500 flex-shrink-0">▸</span>
+                    Statistically significant pooled OR of 1.41 across 14 studies supports dose-response relationship
+                  </li>
+                  <li class="flex items-start gap-2 text-sm text-gray-600">
+                    <span class="mt-0.5 h-4 w-4 text-red-500 flex-shrink-0">▸</span>
+                    Consistent with IARC Group 2A classification; strengthens plaintiff causation argument
+                  </li>
+                  <li class="flex items-start gap-2 text-sm text-gray-600">
+                    <span class="mt-0.5 h-4 w-4 text-red-500 flex-shrink-0">▸</span>
+                    Published in high-impact journal (JAMA Oncology), adds credibility weight
+                  </li>
+                  <li class="flex items-start gap-2 text-sm text-gray-600">
+                    <span class="mt-0.5 h-4 w-4 text-amber-500 flex-shrink-0">▸</span>
+                    Moderate heterogeneity (I²=52%) may be a vulnerability on cross-examination
+                  </li>
+                </ul>
+              </div>
+
+              <!-- Re-analyze -->
+              <div class="pt-4 border-t border-gray-200">
+                <button class="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 1-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21a48.25 48.25 0 0 1-8.135-.687c-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
+                  Re-analyze
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Enrichments tab -->
+          <div data-tab-content="enrichments" class="p-6 space-y-4">
+            <div class="border border-gray-200 rounded-lg overflow-hidden">
+              <div class="bg-gray-50 px-4 py-2 flex items-center justify-between">
+                <h4 class="text-sm font-semibold text-gray-700">Article Summary</h4>
+              </div>
+              <div class="px-4 py-3">
+                <p class="text-sm text-gray-700">A systematic meta-analysis of observational studies finding a statistically significant 41% increased risk of non-Hodgkin lymphoma among those with high glyphosate exposure (OR 1.41, 95% CI 1.13–1.75).</p>
+              </div>
+            </div>
+            <div class="border border-gray-200 rounded-lg overflow-hidden">
+              <div class="bg-gray-50 px-4 py-2 flex items-center justify-between">
+                <h4 class="text-sm font-semibold text-gray-700">Relevance</h4>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800">0.92</span>
+              </div>
+              <div class="px-4 py-3">
+                <p class="text-sm text-gray-700">Directly relevant to general causation disputes in glyphosate-NHL litigation. Provides meta-analytic effect size commonly cited by plaintiff experts.</p>
+              </div>
+            </div>
+            <div class="border border-gray-200 rounded-lg overflow-hidden">
+              <div class="bg-gray-50 px-4 py-2 flex items-center justify-between">
+                <h4 class="text-sm font-semibold text-gray-700">Salience</h4>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800">0.88</span>
+              </div>
+              <div class="px-4 py-3">
+                <p class="text-sm text-gray-700">High salience. Frequently referenced in expert depositions and trial testimony across multiple waves of Roundup litigation.</p>
+              </div>
+            </div>
+            <div class="border border-gray-200 rounded-lg overflow-hidden">
+              <div class="bg-gray-50 px-4 py-2">
+                <h4 class="text-sm font-semibold text-gray-700">Highlight Blurb</h4>
+              </div>
+              <div class="px-4 py-3 space-y-1 text-sm text-gray-700">
+                <div><span class="font-medium text-gray-900">Headline:</span> Meta-analysis links glyphosate exposure to 41% increased NHL risk</div>
+                <div><span class="font-medium text-gray-900">Takeaway:</span> High exposure was significantly associated with NHL; results were robust across sensitivity analyses.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Notes tab -->
+          <div data-tab-content="notes" class="p-6">
+            <textarea class="w-full h-64 border border-gray-200 rounded-lg p-3 text-sm text-gray-700 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Add your notes here..."></textarea>
+            <button class="mt-2 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">Save Notes</button>
+          </div>
+
+          <!-- Full Text tab -->
+          <div data-tab-content="links" class="p-6">
+            <div class="mb-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
+              <svg class="h-5 w-5 text-green-600" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8.603 3.799A4.49 4.49 0 0 1 12 2.25c1.357 0 2.573.6 3.397 1.549a4.49 4.49 0 0 1 3.498 1.307 4.491 4.491 0 0 1 1.307 3.497A4.49 4.49 0 0 1 21.75 12a4.49 4.49 0 0 1-1.549 3.397 4.491 4.491 0 0 1-1.307 3.497 4.491 4.491 0 0 1-3.497 1.307A4.49 4.49 0 0 1 12 21.75a4.49 4.49 0 0 1-3.397-1.549 4.491 4.491 0 0 1-3.498-1.307 4.49 4.49 0 0 1-1.307-3.497A4.49 4.49 0 0 1 2.25 12c0-1.357.6-2.573 1.549-3.397a4.49 4.49 0 0 1 1.307-3.497 4.49 4.49 0 0 1 3.497-1.307Zm7.007 6.387a.75.75 0 1 0-1.22-.872l-3.236 4.53L9.53 12.22a.75.75 0 0 0-1.06 1.06l2.25 2.25a.75.75 0 0 0 1.14-.094l3.75-5.25Z" clip-rule="evenodd"/></svg>
+              <span class="font-medium text-green-700">Full text from PubMed Central</span>
+              <span class="text-sm text-green-600">(PMC9887254)</span>
+            </div>
+            <div class="prose prose-sm max-w-none text-gray-700 space-y-4">
+              <h2 class="text-base font-bold text-gray-900">Introduction</h2>
+              <p>Glyphosate (N-(phosphonomethyl)glycine) is the active ingredient in the herbicide Roundup (Monsanto/Bayer) and the most widely used herbicide globally. Its use increased dramatically following the introduction of glyphosate-resistant crops in the 1990s...</p>
+              <h2 class="text-base font-bold text-gray-900">Methods</h2>
+              <p>We searched PubMed, Embase, and Web of Science for epidemiological studies published through December 2022 that evaluated the association between occupational or residential glyphosate exposure and NHL risk. Eligible studies reported risk estimates (odds ratios, relative risks, or hazard ratios) with 95% confidence intervals...</p>
+              <h2 class="text-base font-bold text-gray-900">Results</h2>
+              <p>After screening 1,482 records, we identified 14 eligible studies (7 cohort studies, 7 case-control studies). The pooled odds ratio for NHL was 1.41 (95% CI, 1.13–1.75; I²=52%). In subgroup analysis restricted to studies with high-exposure categories, the pooled OR was 1.55 (95% CI, 1.21–1.98)...</p>
+            </div>
+          </div>
+
+          <!-- Resources tab -->
+          <div data-tab-content="resources" class="p-6">
+            <p class="text-sm text-gray-500 mb-4">Additional resources related to this article from PubMed LinkOut.</p>
+            <div class="mb-6">
+              <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Medical</h3>
+              <div class="space-y-2 max-w-xl">
+                <a href="#" class="block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100">
+                  <div class="flex items-center justify-between">
+                    <span class="font-medium text-gray-700">MedlinePlus</span>
+                    <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                  </div>
+                </a>
+              </div>
+            </div>
+            <div class="mb-6">
+              <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Research Materials</h3>
+              <div class="space-y-2 max-w-xl">
+                <a href="#" class="block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100">
+                  <div class="flex items-center justify-between">
+                    <span class="font-medium text-gray-700">ClinicalTrials.gov</span>
+                    <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                  </div>
+                </a>
+                <a href="#" class="block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100">
+                  <div class="flex items-center justify-between">
+                    <span class="font-medium text-gray-700">NLM Gene</span>
+                    <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(name) {
+      // Update buttons
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        const isActive = btn.dataset.tab === name;
+        btn.classList.toggle('tab-active', isActive);
+        btn.classList.toggle('border-b-2', isActive);
+        btn.classList.toggle('border-blue-600', isActive);
+        btn.classList.toggle('text-gray-900', isActive);
+        btn.classList.toggle('tab-inactive', !isActive);
+      });
+      // Update content
+      document.querySelectorAll('[data-tab-content]').forEach(el => {
+        const isActive = el.dataset.tabContent === name;
+        el.classList.toggle('active', isActive);
+      });
+    }
+
+    function toggleDetails() {
+      const panel = document.getElementById('details-panel');
+      const chevron = document.getElementById('details-chevron');
+      const label = document.getElementById('details-label');
+      const isOpen = panel.classList.contains('open');
+      panel.classList.toggle('open', !isOpen);
+      chevron.classList.toggle('-rotate-90', isOpen);
+      if (isOpen) {
+        label.innerHTML = 'Show details <span class="ml-2 text-xs text-blue-500">relevance</span><span class="ml-2 text-xs text-purple-500">summary</span><span class="ml-2 text-xs text-gray-400">abstract</span>';
+      } else {
+        label.textContent = 'Hide details';
+      }
+    }
+  </script>
+</body>
+</html>
