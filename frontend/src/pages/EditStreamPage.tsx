@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeftIcon, UserIcon, BuildingOfficeIcon, GlobeAltIcon, ArrowUpIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, UserIcon, BuildingOfficeIcon, GlobeAltIcon, ArrowUpIcon } from '@heroicons/react/24/outline';
+import IraTriggerButton from '../components/chat/IraTriggerButton';
 
 import {
     ReportFrequency,
@@ -802,13 +803,9 @@ export default function EditStreamPage() {
             <div className="flex-1 flex flex-col overflow-hidden relative">
                 {/* Chat toggle button - fixed to lower left */}
                 {!isChatOpen && !workbenchState?.articleViewerOpen && (
-                    <button
-                        onClick={() => setIsChatOpen(true)}
-                        className="fixed bottom-6 left-6 z-40 p-4 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 transition-all hover:scale-110"
-                        title="Ask Ira"
-                    >
-                        <ChatBubbleLeftRightIcon className="h-6 w-6" />
-                    </button>
+                    <div className="fixed bottom-6 left-6 z-40">
+                        <IraTriggerButton onClick={() => setIsChatOpen(true)} />
+                    </div>
                 )}
                 {/* Header - Fixed */}
                 <div className="p-6 pb-0 max-w-7xl">

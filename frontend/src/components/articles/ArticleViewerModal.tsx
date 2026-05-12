@@ -7,13 +7,13 @@ import {
     ChevronLeftIcon,
     ChevronRightIcon,
     ChevronDownIcon,
+    DocumentTextIcon,
     LinkIcon,
     ScaleIcon,
     FunnelIcon,
-    BookOpenIcon,
-    TableCellsIcon
+    BookOpenIcon
 } from '@heroicons/react/24/outline';
-import { ChatBubbleLeftRightIcon, CheckBadgeIcon } from '@heroicons/react/24/solid';
+import IraTriggerButton from '../chat/IraTriggerButton';
 import { documentAnalysisApi } from '../../lib/api/documentAnalysisApi';
 import { articleApi, FullTextContentResponse } from '../../lib/api/articleApi';
 import { reportApi } from '../../lib/api/reportApi';
@@ -24,13 +24,13 @@ import { StanceAnalysisResult } from '../../types/document_analysis';
 import ChatTray from '../chat/ChatTray';
 import { PayloadHandler } from '../../types/chat';
 import { MarkdownRenderer } from '../ui/MarkdownRenderer';
-import StanceAnalysisDisplay, { getStanceInfo } from '../ui/StanceAnalysisDisplay';
+import { getStanceInfo } from '../ui/StanceAnalysisDisplay';
 import ArticleNotes from './ArticleNotes';
 import StarButton from './StarButton';
 import CitationMenu from './CitationMenu';
 import { formatArticleDate, getYearString } from '../../utils/dateUtils';
 
-type WorkspaceTab = 'analysis' | 'notes' | 'links' | 'resources' | 'enrichments';
+type WorkspaceTab = 'overview' | 'analysis' | 'notes' | 'links' | 'resources';
 
 // Union type for articles from different sources
 type ViewerArticle = ReportArticle | CanonicalResearchArticle;
@@ -119,11 +119,8 @@ export default function ArticleViewerModal({
     // Chat state
     const [isChatOpen, setIsChatOpen] = useState(false);
 
-    // Article details collapsed state
-    const [detailsExpanded, setDetailsExpanded] = useState(false);
-
     // Workspace state
-    const [activeTab, setActiveTab] = useState<WorkspaceTab>('analysis');
+    const [activeTab, setActiveTab] = useState<WorkspaceTab>('overview');
 
     // Full text content state - keyed by pmid to cache results
     const [fullTextContentCache, setFullTextContentCache] = useState<Record<string, FullTextContentResponse>>({});
@@ -345,8 +342,8 @@ export default function ArticleViewerModal({
     };
 
     const tabs = [
+        { id: 'overview' as WorkspaceTab, label: 'Article Overview', icon: DocumentTextIcon },
         { id: 'analysis' as WorkspaceTab, label: 'Litigation Implications', icon: BeakerIcon },
-        { id: 'enrichments' as WorkspaceTab, label: 'Enrichments', icon: TableCellsIcon },
         { id: 'notes' as WorkspaceTab, label: 'Notes', icon: PencilSquareIcon },
         { id: 'links' as WorkspaceTab, label: 'Full Text', icon: LinkIcon },
         { id: 'resources' as WorkspaceTab, label: 'Resources', icon: BookOpenIcon }
@@ -439,17 +436,12 @@ export default function ArticleViewerModal({
                 <div className="flex-1 flex overflow-hidden relative">
                     {/* Chat toggle button - fixed to lower left of modal */}
                     {articleChatContext && !isChatOpen && (
-                        <button
-                            type="button"
-                            onClick={() => {
+                        <div className="absolute bottom-6 left-6 z-40">
+                            <IraTriggerButton onClick={() => {
                                 trackEvent('chat_open', { page: 'article_modal', pmid: article.pmid, article_id: article.id });
                                 setIsChatOpen(true);
-                            }}
-                            className="absolute bottom-6 left-6 z-40 p-4 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 transition-all hover:scale-110"
-                            title="Ask Ira"
-                        >
-                            <ChatBubbleLeftRightIcon className="h-6 w-6" />
-                        </button>
+                            }} />
+                        </div>
                     )}
                     {/* Inline Chat Tray */}
                     {articleChatContext && (
@@ -564,76 +556,6 @@ export default function ArticleViewerModal({
                                 )}
                             </div>
 
-                            {/* Collapsible details: Why This Article, AI Summary, Abstract */}
-                            {(article.relevance_rationale || article.ai_summary || article.abstract) && (
-                                <div className="mt-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setDetailsExpanded(!detailsExpanded)}
-                                        className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-                                    >
-                                        <ChevronDownIcon className={`h-4 w-4 transition-transform ${detailsExpanded ? '' : '-rotate-90'}`} />
-                                        <span>
-                                            {detailsExpanded ? 'Hide' : 'Show'} details
-                                            {article.relevance_rationale && !detailsExpanded && (
-                                                <span className="ml-2 text-xs text-blue-500">relevance</span>
-                                            )}
-                                            {article.ai_summary && !detailsExpanded && (
-                                                <span className="ml-2 text-xs text-purple-500">summary</span>
-                                            )}
-                                            {article.abstract && !detailsExpanded && (
-                                                <span className="ml-2 text-xs text-gray-400">abstract</span>
-                                            )}
-                                        </span>
-                                    </button>
-
-                                    {detailsExpanded && (
-                                        <div className="mt-3 space-y-3 max-h-[40vh] overflow-y-auto">
-                                            {/* Relevance Rationale */}
-                                            {article.relevance_rationale && (
-                                                <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border-l-4 border-blue-400 dark:border-blue-600">
-                                                    <p className="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wide mb-1">
-                                                        Why This Article
-                                                    </p>
-                                                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                                                        {article.relevance_rationale}
-                                                    </p>
-                                                </div>
-                                            )}
-
-                                            {/* AI Summary */}
-                                            {article.ai_summary && (
-                                                <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-lg border-l-4 border-purple-400 dark:border-purple-600">
-                                                    <p className="text-xs font-medium text-purple-600 dark:text-purple-400 uppercase tracking-wide mb-1">
-                                                        AI Summary
-                                                    </p>
-                                                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
-                                                        {article.ai_summary}
-                                                    </p>
-                                                </div>
-                                            )}
-
-                                            {/* Abstract */}
-                                            <div>
-                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
-                                                    Abstract
-                                                </p>
-                                                {article.abstract ? (
-                                                    <MarkdownRenderer
-                                                        content={article.abstract}
-                                                        className="text-sm"
-                                                        compact
-                                                    />
-                                                ) : (
-                                                    <p className="text-gray-500 dark:text-gray-400 italic text-sm">
-                                                        No abstract available
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
                         </div>
 
                         {/* Tab bar */}
@@ -648,25 +570,75 @@ export default function ArticleViewerModal({
                                         }
                                         setActiveTab(id);
                                     }}
-                                    className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors ${activeTab === id
-                                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white'
-                                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
+                                    className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors border-b-2 ${activeTab === id
+                                        ? 'border-blue-600 dark:border-blue-400 text-gray-900 dark:text-white'
+                                        : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
                                         }`}
                                 >
                                     <Icon className="h-4 w-4" />
                                     {label}
-                                    {id === 'analysis' && stanceResult && (
-                                        <span className={`ml-1 px-1.5 py-0.5 ${getStanceInfo(stanceResult.stance).bgColor} ${getStanceInfo(stanceResult.stance).color} rounded text-xs`}>
-                                            {getStanceInfo(stanceResult.stance).label}
-                                        </span>
-                                    )}
                                 </button>
                             ))}
                         </div>
 
                         {/* Tab content */}
                         <div className="flex-1 overflow-y-auto">
-                            {/* Analysis Tab */}
+
+                            {/* Article Overview Tab */}
+                            {activeTab === 'overview' && (
+                                <div className="p-6 space-y-6 text-sm text-gray-700 dark:text-gray-300">
+                                    {/* Abstract */}
+                                    <div>
+                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Abstract</p>
+                                        {article.abstract ? (
+                                            <MarkdownRenderer content={article.abstract} className="text-sm" compact />
+                                        ) : (
+                                            <p className="text-gray-400 dark:text-gray-500 italic">No abstract available</p>
+                                        )}
+                                    </div>
+                                    {/* AI Article Summary */}
+                                    {(article.ai_summary || article.ai_enrichments?.summary) && (
+                                        <div>
+                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">AI Article Summary</p>
+                                            <p className="leading-relaxed">{article.ai_summary || article.ai_enrichments?.summary}</p>
+                                        </div>
+                                    )}
+                                    {/* Why This Article Was Chosen */}
+                                    {(article.relevance_score != null || article.relevance_rationale || article.ai_enrichments?.salience_score != null) && (
+                                        <div>
+                                            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3">Why This Article Was Chosen</p>
+                                            <div className="space-y-4 pl-4 border-l-2 border-gray-200 dark:border-gray-700">
+                                                {(article.relevance_score != null || article.relevance_rationale) && (
+                                                    <div>
+                                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+                                                            Relevance
+                                                            {article.relevance_score != null && (
+                                                                <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                                                                    {typeof article.relevance_score === 'number' ? article.relevance_score.toFixed(2) : article.relevance_score}
+                                                                </span>
+                                                            )}
+                                                        </p>
+                                                        {article.relevance_rationale && <p className="leading-relaxed">{article.relevance_rationale}</p>}
+                                                    </div>
+                                                )}
+                                                {article.ai_enrichments?.salience_score != null && (
+                                                    <div>
+                                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+                                                            Salience
+                                                            <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                                                                {typeof article.ai_enrichments.salience_score === 'number' ? article.ai_enrichments.salience_score.toFixed(2) : article.ai_enrichments.salience_score}
+                                                            </span>
+                                                        </p>
+                                                        {article.ai_enrichments?.salience_reason && <p className="leading-relaxed">{article.ai_enrichments.salience_reason}</p>}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* Litigation Implications Tab */}
                             {activeTab === 'analysis' && (
                                 <div className="h-full flex flex-col">
                                     {/* Empty state - no analysis yet */}
@@ -727,135 +699,46 @@ export default function ArticleViewerModal({
 
                                     {/* Results state */}
                                     {stanceResult && (
-                                        <div className="p-6">
-                                            <StanceAnalysisDisplay result={stanceResult} />
-
-                                            {/* Re-analyze button */}
-                                            <div className="pt-4 mt-6 border-t border-gray-200 dark:border-gray-700">
-                                                <button
-                                                    type="button"
-                                                    onClick={runAnalysis}
-                                                    className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                                                >
-                                                    <BeakerIcon className="h-4 w-4" />
-                                                    Re-analyze
+                                        <div className="p-6 space-y-6 text-sm text-gray-700 dark:text-gray-300">
+                                            {/* Stance + Confidence */}
+                                            <div>
+                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">
+                                                    Stance
+                                                    <span className={`ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStanceInfo(stanceResult.stance).bgColor} ${getStanceInfo(stanceResult.stance).color}`}>
+                                                        {getStanceInfo(stanceResult.stance).label}
+                                                    </span>
+                                                    {typeof stanceResult.confidence === 'number' && (
+                                                        <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                                                            {(stanceResult.confidence * 100).toFixed(0)}% confidence
+                                                        </span>
+                                                    )}
+                                                </p>
+                                            </div>
+                                            {/* Analysis */}
+                                            {stanceResult.analysis && (
+                                                <div>
+                                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Analysis</p>
+                                                    <p className="leading-relaxed">{stanceResult.analysis}</p>
+                                                </div>
+                                            )}
+                                            {/* Key Factors */}
+                                            {stanceResult.key_factors && stanceResult.key_factors.length > 0 && (
+                                                <div>
+                                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Key Factors</p>
+                                                    <ul className="space-y-1.5 leading-relaxed list-disc list-inside">
+                                                        {stanceResult.key_factors.map((f: string, i: number) => <li key={i}>{f}</li>)}
+                                                    </ul>
+                                                </div>
+                                            )}
+                                            {/* Re-analyze */}
+                                            <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                                                <button type="button" onClick={runAnalysis}
+                                                    className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+                                                    <BeakerIcon className="h-4 w-4" /> Re-analyze
                                                 </button>
                                             </div>
                                         </div>
                                     )}
-                                </div>
-                            )}
-
-                            {/* Enrichments Tab — dev clearinghouse for all pipeline fields */}
-                            {activeTab === 'enrichments' && (
-                                <div className="h-full overflow-y-auto p-6 space-y-4">
-                                    {(() => {
-                                        const e = article?.ai_enrichments;
-                                        const sections: { label: string; score?: string | null; value: React.ReactNode }[] = [];
-
-                                        const formatScore = (v: unknown): string | null => {
-                                            if (v == null || v === '') return null;
-                                            const n = typeof v === 'number' ? v : parseFloat(String(v));
-                                            return Number.isFinite(n) ? n.toFixed(2) : String(v);
-                                        };
-
-                                        // Article Summary
-                                        sections.push({
-                                            label: 'Article Summary',
-                                            value: article?.ai_summary || e?.summary || null,
-                                        });
-
-                                        // Relevance — score in header, rationale in body
-                                        sections.push({
-                                            label: 'Relevance',
-                                            score: formatScore(article?.relevance_score),
-                                            value: article?.relevance_rationale || null,
-                                        });
-
-                                        // Stance Analysis
-                                        const stance = e?.stance_analysis;
-                                        if (stance) {
-                                            sections.push({
-                                                label: 'Stance Analysis',
-                                                value: (
-                                                    <div className="space-y-2 text-sm text-gray-700 dark:text-gray-300">
-                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Stance:</span> {stance.stance}</div>
-                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Confidence:</span> {typeof stance.confidence === 'number' ? (stance.confidence * 100).toFixed(0) + '%' : String(stance.confidence ?? '')}</div>
-                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Analysis:</span> {stance.analysis}</div>
-                                                        {stance.key_factors?.length > 0 && (
-                                                            <div>
-                                                                <span className="font-medium text-gray-900 dark:text-gray-100">Key Factors:</span>
-                                                                <ul className="list-disc ml-5 mt-1 space-y-0.5">
-                                                                    {stance.key_factors.map((f: string, i: number) => <li key={i}>{f}</li>)}
-                                                                </ul>
-                                                            </div>
-                                                        )}
-                                                        {stance.relevant_quotes?.length > 0 && (
-                                                            <div>
-                                                                <span className="font-medium text-gray-900 dark:text-gray-100">Relevant Quotes:</span>
-                                                                <ul className="list-disc ml-5 mt-1 space-y-0.5">
-                                                                    {stance.relevant_quotes.map((q: string, i: number) => <li key={i} className="italic text-gray-600 dark:text-gray-400">"{q}"</li>)}
-                                                                </ul>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                ),
-                                            });
-                                        } else {
-                                            sections.push({ label: 'Stance Analysis', value: null });
-                                        }
-
-                                        // Opinionated Summary
-                                        sections.push({
-                                            label: 'Opinionated Summary',
-                                            value: e?.opinionated_summary || null,
-                                        });
-
-                                        // Salience — score in header, reason in body
-                                        sections.push({
-                                            label: 'Salience',
-                                            score: formatScore(e?.salience_score),
-                                            value: e?.salience_reason || null,
-                                        });
-
-                                        // Highlight Blurb
-                                        const blurb = e?.highlight_blurb;
-                                        if (blurb) {
-                                            sections.push({
-                                                label: 'Highlight Blurb',
-                                                value: (
-                                                    <div className="space-y-1 text-sm text-gray-700 dark:text-gray-300">
-                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Headline:</span> {blurb.headline}</div>
-                                                        <div><span className="font-medium text-gray-900 dark:text-gray-100">Takeaway:</span> {blurb.takeaway}</div>
-                                                    </div>
-                                                ),
-                                            });
-                                        } else {
-                                            sections.push({ label: 'Highlight Blurb', value: null });
-                                        }
-
-                                        return sections.map(({ label, score, value }) => (
-                                            <div key={label} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                                                <div className="bg-gray-50 dark:bg-gray-800 px-4 py-2 flex items-center justify-between gap-3">
-                                                    <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{label}</h4>
-                                                    {score != null && (
-                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
-                                                            {score}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="px-4 py-3">
-                                                    {value ? (
-                                                        typeof value === 'string' ? (
-                                                            <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{value}</p>
-                                                        ) : value
-                                                    ) : (
-                                                        <p className="text-sm text-gray-400 dark:text-gray-500 italic">Not generated</p>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ));
-                                    })()}
                                 </div>
                             )}
 
@@ -882,9 +765,7 @@ export default function ArticleViewerModal({
                                         <div className="flex-1 flex items-center justify-center">
                                             <div className="text-center">
                                                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                                                <p className="text-gray-600 dark:text-gray-400">
-                                                    Fetching full text...
-                                                </p>
+                                                <p className="text-gray-600 dark:text-gray-400">Fetching full text...</p>
                                             </div>
                                         </div>
                                     )}
@@ -892,106 +773,63 @@ export default function ArticleViewerModal({
                                     {/* Full text content available */}
                                     {!loadingFullText && currentFullText?.full_text && (
                                         <div className="flex-1 flex flex-col min-h-0">
-                                            <div className="flex-shrink-0 px-6 pt-4 pb-2 border-b border-gray-200 dark:border-gray-700 bg-green-50 dark:bg-green-900/20">
-                                                <div className="flex items-center gap-2">
-                                                    <CheckBadgeIcon className="h-5 w-5 text-green-600 dark:text-green-400" />
-                                                    <span className="font-medium text-green-700 dark:text-green-300">
-                                                        {currentFullText.source === 'database'
-                                                            ? 'Full text (cached)'
-                                                            : 'Full text from PubMed Central'}
-                                                    </span>
+                                            <div className="flex-shrink-0 px-6 pt-4 pb-2">
+                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                                                    Source
                                                     {currentFullText.pmc_id && (
-                                                        <span className="text-sm text-green-600 dark:text-green-400">
-                                                            ({currentFullText.pmc_id})
+                                                        <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                                                            {currentFullText.pmc_id}
                                                         </span>
                                                     )}
-                                                </div>
+                                                </p>
+                                                <p className="text-sm text-gray-700 dark:text-gray-300 mt-1 leading-relaxed">
+                                                    {currentFullText.source === 'database' ? 'Full text (cached)' : 'Full text from PubMed Central'}
+                                                </p>
                                             </div>
-                                            <div className="flex-1 overflow-y-auto p-6">
-                                                <MarkdownRenderer
-                                                    content={currentFullText.full_text}
-                                                    className="prose dark:prose-invert max-w-none"
-                                                />
+                                            <div className="flex-1 overflow-y-auto p-6 pt-4">
+                                                <MarkdownRenderer content={currentFullText.full_text} className="prose dark:prose-invert max-w-none" />
                                             </div>
                                         </div>
                                     )}
 
                                     {/* No full text - show link sections */}
                                     {!loadingFullText && currentFullText && !currentFullText.full_text && (
-                                        <div className="flex-1 overflow-y-auto p-6">
-                                            {/* Info about no full text */}
-                                            <div className="mb-6 px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-                                                <p className="text-amber-700 dark:text-amber-300 text-sm">
-                                                    {currentFullText.error || 'Full text is not available in our database or PubMed Central.'}
-                                                </p>
-                                            </div>
+                                        <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm text-gray-700 dark:text-gray-300">
+                                            <p className="text-gray-500 dark:text-gray-400 leading-relaxed">
+                                                {currentFullText.error || 'Full text is not available in our database or PubMed Central.'}
+                                            </p>
 
-                                            {/* Section 1: Alternative Full Text Sources from PubMed */}
-                                            <div className="mb-6">
-                                                <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
-                                                    Alternative Full Text Sources
-                                                </h2>
-                                                <div className="space-y-2 max-w-xl">
-                                                    {fullTextOnlyLinks.length > 0 ? (
-                                                        fullTextOnlyLinks.map((link, idx) => (
-                                                            <a
-                                                                key={`${link.provider}-${idx}`}
-                                                                href={link.url}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
+                                            {/* Alternative Full Text Sources */}
+                                            <div>
+                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Full Text Sources</p>
+                                                {fullTextOnlyLinks.length > 0 ? (
+                                                    <div className="space-y-1.5">
+                                                        {fullTextOnlyLinks.map((link, idx) => (
+                                                            <a key={`${link.provider}-${idx}`} href={link.url} target="_blank" rel="noopener noreferrer"
                                                                 onClick={() => trackEvent('article_link_click', { type: 'fulltext', provider: link.provider, pmid: article.pmid, is_free: link.is_free })}
-                                                                className={`block px-4 py-3 rounded-lg ${link.is_free
-                                                                    ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/30'
-                                                                    : 'bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800'
-                                                                    }`}
-                                                            >
-                                                                <div className="flex items-center justify-between">
-                                                                    <div className="flex items-center gap-2">
-                                                                        {link.is_free && <CheckBadgeIcon className="h-5 w-5 text-green-600 dark:text-green-400" />}
-                                                                        <span className={`font-medium ${link.is_free ? 'text-green-700 dark:text-green-300' : 'text-gray-700 dark:text-gray-300'}`}>
-                                                                            {link.provider}
-                                                                        </span>
-                                                                    </div>
-                                                                    <ArrowTopRightOnSquareIcon className={`h-5 w-5 ${link.is_free ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`} />
-                                                                </div>
-                                                                <p className={`text-sm mt-1 ${link.is_free ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                                                                    {link.is_free ? 'Free full text' : 'May require subscription'}
-                                                                </p>
+                                                                className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline leading-relaxed">
+                                                                {link.provider}
+                                                                {link.is_free && <span className="text-xs text-green-600 dark:text-green-400">(free)</span>}
+                                                                <ArrowTopRightOnSquareIcon className="h-3 w-3 flex-shrink-0" />
                                                             </a>
-                                                        ))
-                                                    ) : (
-                                                        <p className="text-sm text-gray-500 dark:text-gray-400 px-1">
-                                                            No full text sources found via PubMed LinkOut.
-                                                        </p>
-                                                    )}
-                                                </div>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-gray-400 dark:text-gray-500 italic leading-relaxed">No full text sources found via PubMed LinkOut.</p>
+                                                )}
                                             </div>
 
-                                            {/* Section 2: Publisher via DOI */}
+                                            {/* Publisher via DOI */}
                                             {article.doi && (
-                                                <div className="mb-6">
-                                                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
-                                                        Publisher (via DOI)
-                                                    </h2>
-                                                    <div className="max-w-xl">
-                                                        <a
-                                                            href={`https://doi.org/${article.doi}`}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            onClick={() => trackEvent('article_link_click', { type: 'doi', pmid: article.pmid, doi: article.doi })}
-                                                            className="block px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/30"
-                                                        >
-                                                            <div className="flex items-center justify-between">
-                                                                <span className="font-medium text-amber-700 dark:text-amber-300">
-                                                                    {article.doi}
-                                                                </span>
-                                                                <ArrowTopRightOnSquareIcon className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                                                            </div>
-                                                            <p className="text-sm text-amber-600 dark:text-amber-400 mt-1">
-                                                                May require subscription or purchase
-                                                            </p>
-                                                        </a>
-                                                    </div>
+                                                <div>
+                                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Publisher</p>
+                                                    <a href={`https://doi.org/${article.doi}`} target="_blank" rel="noopener noreferrer"
+                                                        onClick={() => trackEvent('article_link_click', { type: 'doi', pmid: article.pmid, doi: article.doi })}
+                                                        className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline leading-relaxed">
+                                                        {article.doi}
+                                                        <ArrowTopRightOnSquareIcon className="h-3 w-3 flex-shrink-0" />
+                                                    </a>
+                                                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">May require subscription</p>
                                                 </div>
                                             )}
                                         </div>
@@ -1007,62 +845,41 @@ export default function ArticleViewerModal({
                                         <div className="flex-1 flex items-center justify-center">
                                             <div className="text-center">
                                                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                                                <p className="text-gray-600 dark:text-gray-400">
-                                                    Loading resources...
-                                                </p>
+                                                <p className="text-gray-600 dark:text-gray-400">Loading resources...</p>
                                             </div>
                                         </div>
                                     )}
 
                                     {/* Resources content */}
                                     {!loadingFullText && (
-                                        <div className="flex-1 overflow-y-auto p-6">
+                                        <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm text-gray-700 dark:text-gray-300">
                                             {additionalResourceLinks.length > 0 ? (
-                                                <>
-                                                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                                                        Additional resources related to this article from PubMed LinkOut.
-                                                    </p>
-                                                    {/* Group by category */}
-                                                    {Object.entries(
-                                                        additionalResourceLinks.reduce<Record<string, typeof additionalResourceLinks>>((groups, link) => {
-                                                            const category = link.categories[0] || 'Other';
-                                                            if (!groups[category]) groups[category] = [];
-                                                            groups[category].push(link);
-                                                            return groups;
-                                                        }, {})
-                                                    ).map(([category, links]) => (
-                                                        <div key={category} className="mb-6">
-                                                            <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
-                                                                {category}
-                                                            </h3>
-                                                            <div className="space-y-2 max-w-xl">
-                                                                {links.map((link, idx) => (
-                                                                    <a
-                                                                        key={`${link.provider}-${idx}`}
-                                                                        href={link.url}
-                                                                        target="_blank"
-                                                                        rel="noopener noreferrer"
-                                                                        onClick={() => trackEvent('article_link_click', { type: 'resource', provider: link.provider, pmid: article.pmid, category })}
-                                                                        className="block px-4 py-3 bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                                    >
-                                                                        <div className="flex items-center justify-between">
-                                                                            <span className="font-medium text-gray-700 dark:text-gray-300">
-                                                                                {link.provider}
-                                                                            </span>
-                                                                            <ArrowTopRightOnSquareIcon className="h-4 w-4 text-gray-400 dark:text-gray-500" />
-                                                                        </div>
-                                                                    </a>
-                                                                ))}
-                                                            </div>
+                                                Object.entries(
+                                                    additionalResourceLinks.reduce<Record<string, typeof additionalResourceLinks>>((groups, link) => {
+                                                        const category = link.categories[0] || 'Other';
+                                                        if (!groups[category]) groups[category] = [];
+                                                        groups[category].push(link);
+                                                        return groups;
+                                                    }, {})
+                                                ).map(([category, links]) => (
+                                                    <div key={category}>
+                                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">{category}</p>
+                                                        <div className="space-y-1.5">
+                                                            {links.map((link, idx) => (
+                                                                <a key={`${link.provider}-${idx}`} href={link.url} target="_blank" rel="noopener noreferrer"
+                                                                    onClick={() => trackEvent('article_link_click', { type: 'resource', provider: link.provider, pmid: article.pmid, category })}
+                                                                    className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline leading-relaxed">
+                                                                    {link.provider}
+                                                                    <ArrowTopRightOnSquareIcon className="h-3 w-3 flex-shrink-0" />
+                                                                </a>
+                                                            ))}
                                                         </div>
-                                                    ))}
-                                                </>
+                                                    </div>
+                                                ))
                                             ) : (
                                                 <div className="text-center py-12">
                                                     <BookOpenIcon className="h-12 w-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-                                                    <p className="text-gray-500 dark:text-gray-400">
-                                                        No additional resources available for this article.
-                                                    </p>
+                                                    <p className="text-gray-500 dark:text-gray-400">No additional resources available for this article.</p>
                                                 </div>
                                             )}
                                         </div>

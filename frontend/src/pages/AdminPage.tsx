@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { ShieldCheckIcon, BuildingOfficeIcon, GlobeAltIcon, UsersIcon, EnvelopeIcon, ClockIcon, ChatBubbleLeftRightIcon, Cog6ToothIcon, BugAntIcon, UserPlusIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../context/AuthContext';
 import { OrganizationList, GlobalStreamList, UserList, InvitationList, ActivityList, ConversationList, ChatConfigPanel, ArtifactList, AccessRequestList } from '../components/admin';
+import { OrgDetail } from '../components/admin/OrgDetail';
 
 type AdminTab = 'organizations' | 'users' | 'invitations' | 'access-requests' | 'streams' | 'activity' | 'conversations' | 'chat-config' | 'artifacts';
 
@@ -50,6 +51,7 @@ const tabGroups: TabGroup[] = [
 export default function AdminPage() {
     const { isPlatformAdmin } = useAuth();
     const [activeTab, setActiveTab] = useState<AdminTab>('organizations');
+    const [selectedOrgId, setSelectedOrgId] = useState<number | null>(null);
 
     // Redirect non-admins
     if (!isPlatformAdmin) {
@@ -114,7 +116,11 @@ export default function AdminPage() {
 
             {/* Active Tab Content */}
             <div className={activeTab === 'artifacts' ? 'flex-1 min-h-0' : 'max-w-7xl mx-auto w-full'}>
-                {activeTab === 'organizations' && <OrganizationList />}
+                {activeTab === 'organizations' && (
+                    selectedOrgId
+                        ? <OrgDetail orgId={selectedOrgId} onBack={() => setSelectedOrgId(null)} />
+                        : <OrganizationList onSelectOrg={(orgId) => setSelectedOrgId(orgId)} />
+                )}
                 {activeTab === 'streams' && <GlobalStreamList />}
                 {activeTab === 'users' && <UserList />}
                 {activeTab === 'invitations' && <InvitationList />}
