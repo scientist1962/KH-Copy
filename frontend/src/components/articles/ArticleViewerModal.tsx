@@ -11,7 +11,8 @@ import {
     LinkIcon,
     ScaleIcon,
     FunnelIcon,
-    BookOpenIcon
+    BookOpenIcon,
+    QuestionMarkCircleIcon
 } from '@heroicons/react/24/outline';
 import IraTriggerButton from '../chat/IraTriggerButton';
 import { documentAnalysisApi } from '../../lib/api/documentAnalysisApi';
@@ -617,6 +618,10 @@ export default function ArticleViewerModal({
                                                                     {typeof article.relevance_score === 'number' ? article.relevance_score.toFixed(2) : article.relevance_score}
                                                                 </span>
                                                             )}
+                                                            <QuestionMarkCircleIcon
+                                                                className="inline-block h-3.5 w-3.5 ml-1.5 text-gray-400 dark:text-gray-500 cursor-help align-text-bottom"
+                                                                title="Relevance: How topically matched this article is to the research stream's criteria. Scored 0–1 by AI during pipeline filtering — higher means stronger subject-matter fit."
+                                                            />
                                                         </p>
                                                         {article.relevance_rationale && <p className="leading-relaxed">{article.relevance_rationale}</p>}
                                                     </div>
@@ -628,6 +633,10 @@ export default function ArticleViewerModal({
                                                             <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
                                                                 {typeof article.ai_enrichments.salience_score === 'number' ? article.ai_enrichments.salience_score.toFixed(2) : article.ai_enrichments.salience_score}
                                                             </span>
+                                                            <QuestionMarkCircleIcon
+                                                                className="inline-block h-3.5 w-3.5 ml-1.5 text-gray-400 dark:text-gray-500 cursor-help align-text-bottom"
+                                                                title="Salience: How much this article stands out as worth a reader's attention. Scored 0–1 by AI based on whether it contains concrete, quantified, or novel findings — independent of topical relevance."
+                                                            />
                                                         </p>
                                                         {article.ai_enrichments?.salience_reason && <p className="leading-relaxed">{article.ai_enrichments.salience_reason}</p>}
                                                     </div>
