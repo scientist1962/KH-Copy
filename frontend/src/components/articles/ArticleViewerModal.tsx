@@ -13,7 +13,6 @@ import {
     FunnelIcon,
     BookOpenIcon
 } from '@heroicons/react/24/outline';
-import { CheckBadgeIcon } from '@heroicons/react/24/solid';
 import IraTriggerButton from '../chat/IraTriggerButton';
 import { documentAnalysisApi } from '../../lib/api/documentAnalysisApi';
 import { articleApi, FullTextContentResponse } from '../../lib/api/articleApi';
@@ -571,9 +570,9 @@ export default function ArticleViewerModal({
                                         }
                                         setActiveTab(id);
                                     }}
-                                    className={`flex items-center gap-2 px-4 py-2 rounded-t-lg text-sm font-medium transition-colors ${activeTab === id
-                                        ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white'
-                                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
+                                    className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors border-b-2 ${activeTab === id
+                                        ? 'border-blue-600 dark:border-blue-400 text-gray-900 dark:text-white'
+                                        : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800'
                                         }`}
                                 >
                                     <Icon className="h-4 w-4" />
@@ -766,9 +765,7 @@ export default function ArticleViewerModal({
                                         <div className="flex-1 flex items-center justify-center">
                                             <div className="text-center">
                                                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                                                <p className="text-gray-600 dark:text-gray-400">
-                                                    Fetching full text...
-                                                </p>
+                                                <p className="text-gray-600 dark:text-gray-400">Fetching full text...</p>
                                             </div>
                                         </div>
                                     )}
@@ -776,106 +773,63 @@ export default function ArticleViewerModal({
                                     {/* Full text content available */}
                                     {!loadingFullText && currentFullText?.full_text && (
                                         <div className="flex-1 flex flex-col min-h-0">
-                                            <div className="flex-shrink-0 px-6 pt-4 pb-2 border-b border-gray-200 dark:border-gray-700 bg-green-50 dark:bg-green-900/20">
-                                                <div className="flex items-center gap-2">
-                                                    <CheckBadgeIcon className="h-5 w-5 text-green-600 dark:text-green-400" />
-                                                    <span className="font-medium text-green-700 dark:text-green-300">
-                                                        {currentFullText.source === 'database'
-                                                            ? 'Full text (cached)'
-                                                            : 'Full text from PubMed Central'}
-                                                    </span>
+                                            <div className="flex-shrink-0 px-6 pt-4 pb-2">
+                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                                                    Source
                                                     {currentFullText.pmc_id && (
-                                                        <span className="text-sm text-green-600 dark:text-green-400">
-                                                            ({currentFullText.pmc_id})
+                                                        <span className="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                                                            {currentFullText.pmc_id}
                                                         </span>
                                                     )}
-                                                </div>
+                                                </p>
+                                                <p className="text-sm text-gray-700 dark:text-gray-300 mt-1 leading-relaxed">
+                                                    {currentFullText.source === 'database' ? 'Full text (cached)' : 'Full text from PubMed Central'}
+                                                </p>
                                             </div>
-                                            <div className="flex-1 overflow-y-auto p-6">
-                                                <MarkdownRenderer
-                                                    content={currentFullText.full_text}
-                                                    className="prose dark:prose-invert max-w-none"
-                                                />
+                                            <div className="flex-1 overflow-y-auto p-6 pt-4">
+                                                <MarkdownRenderer content={currentFullText.full_text} className="prose dark:prose-invert max-w-none" />
                                             </div>
                                         </div>
                                     )}
 
                                     {/* No full text - show link sections */}
                                     {!loadingFullText && currentFullText && !currentFullText.full_text && (
-                                        <div className="flex-1 overflow-y-auto p-6">
-                                            {/* Info about no full text */}
-                                            <div className="mb-6 px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-                                                <p className="text-amber-700 dark:text-amber-300 text-sm">
-                                                    {currentFullText.error || 'Full text is not available in our database or PubMed Central.'}
-                                                </p>
-                                            </div>
+                                        <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm text-gray-700 dark:text-gray-300">
+                                            <p className="text-gray-500 dark:text-gray-400 leading-relaxed">
+                                                {currentFullText.error || 'Full text is not available in our database or PubMed Central.'}
+                                            </p>
 
-                                            {/* Section 1: Alternative Full Text Sources from PubMed */}
-                                            <div className="mb-6">
-                                                <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
-                                                    Alternative Full Text Sources
-                                                </h2>
-                                                <div className="space-y-2 max-w-xl">
-                                                    {fullTextOnlyLinks.length > 0 ? (
-                                                        fullTextOnlyLinks.map((link, idx) => (
-                                                            <a
-                                                                key={`${link.provider}-${idx}`}
-                                                                href={link.url}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
+                                            {/* Alternative Full Text Sources */}
+                                            <div>
+                                                <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Full Text Sources</p>
+                                                {fullTextOnlyLinks.length > 0 ? (
+                                                    <div className="space-y-1.5">
+                                                        {fullTextOnlyLinks.map((link, idx) => (
+                                                            <a key={`${link.provider}-${idx}`} href={link.url} target="_blank" rel="noopener noreferrer"
                                                                 onClick={() => trackEvent('article_link_click', { type: 'fulltext', provider: link.provider, pmid: article.pmid, is_free: link.is_free })}
-                                                                className={`block px-4 py-3 rounded-lg ${link.is_free
-                                                                    ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/30'
-                                                                    : 'bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800'
-                                                                    }`}
-                                                            >
-                                                                <div className="flex items-center justify-between">
-                                                                    <div className="flex items-center gap-2">
-                                                                        {link.is_free && <CheckBadgeIcon className="h-5 w-5 text-green-600 dark:text-green-400" />}
-                                                                        <span className={`font-medium ${link.is_free ? 'text-green-700 dark:text-green-300' : 'text-gray-700 dark:text-gray-300'}`}>
-                                                                            {link.provider}
-                                                                        </span>
-                                                                    </div>
-                                                                    <ArrowTopRightOnSquareIcon className={`h-5 w-5 ${link.is_free ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`} />
-                                                                </div>
-                                                                <p className={`text-sm mt-1 ${link.is_free ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                                                                    {link.is_free ? 'Free full text' : 'May require subscription'}
-                                                                </p>
+                                                                className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline leading-relaxed">
+                                                                {link.provider}
+                                                                {link.is_free && <span className="text-xs text-green-600 dark:text-green-400">(free)</span>}
+                                                                <ArrowTopRightOnSquareIcon className="h-3 w-3 flex-shrink-0" />
                                                             </a>
-                                                        ))
-                                                    ) : (
-                                                        <p className="text-sm text-gray-500 dark:text-gray-400 px-1">
-                                                            No full text sources found via PubMed LinkOut.
-                                                        </p>
-                                                    )}
-                                                </div>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-gray-400 dark:text-gray-500 italic leading-relaxed">No full text sources found via PubMed LinkOut.</p>
+                                                )}
                                             </div>
 
-                                            {/* Section 2: Publisher via DOI */}
+                                            {/* Publisher via DOI */}
                                             {article.doi && (
-                                                <div className="mb-6">
-                                                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-3">
-                                                        Publisher (via DOI)
-                                                    </h2>
-                                                    <div className="max-w-xl">
-                                                        <a
-                                                            href={`https://doi.org/${article.doi}`}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            onClick={() => trackEvent('article_link_click', { type: 'doi', pmid: article.pmid, doi: article.doi })}
-                                                            className="block px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/30"
-                                                        >
-                                                            <div className="flex items-center justify-between">
-                                                                <span className="font-medium text-amber-700 dark:text-amber-300">
-                                                                    {article.doi}
-                                                                </span>
-                                                                <ArrowTopRightOnSquareIcon className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                                                            </div>
-                                                            <p className="text-sm text-amber-600 dark:text-amber-400 mt-1">
-                                                                May require subscription or purchase
-                                                            </p>
-                                                        </a>
-                                                    </div>
+                                                <div>
+                                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">Publisher</p>
+                                                    <a href={`https://doi.org/${article.doi}`} target="_blank" rel="noopener noreferrer"
+                                                        onClick={() => trackEvent('article_link_click', { type: 'doi', pmid: article.pmid, doi: article.doi })}
+                                                        className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline leading-relaxed">
+                                                        {article.doi}
+                                                        <ArrowTopRightOnSquareIcon className="h-3 w-3 flex-shrink-0" />
+                                                    </a>
+                                                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">May require subscription</p>
                                                 </div>
                                             )}
                                         </div>
@@ -891,62 +845,41 @@ export default function ArticleViewerModal({
                                         <div className="flex-1 flex items-center justify-center">
                                             <div className="text-center">
                                                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                                                <p className="text-gray-600 dark:text-gray-400">
-                                                    Loading resources...
-                                                </p>
+                                                <p className="text-gray-600 dark:text-gray-400">Loading resources...</p>
                                             </div>
                                         </div>
                                     )}
 
                                     {/* Resources content */}
                                     {!loadingFullText && (
-                                        <div className="flex-1 overflow-y-auto p-6">
+                                        <div className="flex-1 overflow-y-auto p-6 space-y-6 text-sm text-gray-700 dark:text-gray-300">
                                             {additionalResourceLinks.length > 0 ? (
-                                                <>
-                                                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                                                        Additional resources related to this article from PubMed LinkOut.
-                                                    </p>
-                                                    {/* Group by category */}
-                                                    {Object.entries(
-                                                        additionalResourceLinks.reduce<Record<string, typeof additionalResourceLinks>>((groups, link) => {
-                                                            const category = link.categories[0] || 'Other';
-                                                            if (!groups[category]) groups[category] = [];
-                                                            groups[category].push(link);
-                                                            return groups;
-                                                        }, {})
-                                                    ).map(([category, links]) => (
-                                                        <div key={category} className="mb-6">
-                                                            <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
-                                                                {category}
-                                                            </h3>
-                                                            <div className="space-y-2 max-w-xl">
-                                                                {links.map((link, idx) => (
-                                                                    <a
-                                                                        key={`${link.provider}-${idx}`}
-                                                                        href={link.url}
-                                                                        target="_blank"
-                                                                        rel="noopener noreferrer"
-                                                                        onClick={() => trackEvent('article_link_click', { type: 'resource', provider: link.provider, pmid: article.pmid, category })}
-                                                                        className="block px-4 py-3 bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
-                                                                    >
-                                                                        <div className="flex items-center justify-between">
-                                                                            <span className="font-medium text-gray-700 dark:text-gray-300">
-                                                                                {link.provider}
-                                                                            </span>
-                                                                            <ArrowTopRightOnSquareIcon className="h-4 w-4 text-gray-400 dark:text-gray-500" />
-                                                                        </div>
-                                                                    </a>
-                                                                ))}
-                                                            </div>
+                                                Object.entries(
+                                                    additionalResourceLinks.reduce<Record<string, typeof additionalResourceLinks>>((groups, link) => {
+                                                        const category = link.categories[0] || 'Other';
+                                                        if (!groups[category]) groups[category] = [];
+                                                        groups[category].push(link);
+                                                        return groups;
+                                                    }, {})
+                                                ).map(([category, links]) => (
+                                                    <div key={category}>
+                                                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">{category}</p>
+                                                        <div className="space-y-1.5">
+                                                            {links.map((link, idx) => (
+                                                                <a key={`${link.provider}-${idx}`} href={link.url} target="_blank" rel="noopener noreferrer"
+                                                                    onClick={() => trackEvent('article_link_click', { type: 'resource', provider: link.provider, pmid: article.pmid, category })}
+                                                                    className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline leading-relaxed">
+                                                                    {link.provider}
+                                                                    <ArrowTopRightOnSquareIcon className="h-3 w-3 flex-shrink-0" />
+                                                                </a>
+                                                            ))}
                                                         </div>
-                                                    ))}
-                                                </>
+                                                    </div>
+                                                ))
                                             ) : (
                                                 <div className="text-center py-12">
                                                     <BookOpenIcon className="h-12 w-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-                                                    <p className="text-gray-500 dark:text-gray-400">
-                                                        No additional resources available for this article.
-                                                    </p>
+                                                    <p className="text-gray-500 dark:text-gray-400">No additional resources available for this article.</p>
                                                 </div>
                                             )}
                                         </div>
