@@ -582,11 +582,6 @@ export default function ArticleViewerModal({
                                 >
                                     <Icon className="h-4 w-4" />
                                     {label}
-                                    {id === 'analysis' && stanceResult && (
-                                        <span className={`ml-1 px-1.5 py-0.5 ${getStanceInfo(stanceResult.stance).bgColor} ${getStanceInfo(stanceResult.stance).color} rounded text-xs`}>
-                                            {getStanceInfo(stanceResult.stance).label}
-                                        </span>
-                                    )}
                                 </button>
                             ))}
                         </div>
