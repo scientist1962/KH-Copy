@@ -4,7 +4,7 @@ import { adminApi } from '../../lib/api/adminApi';
 import { handleApiError } from '../../lib/api';
 import type { OrganizationWithStats, StreamSubscriptionStatus } from '../../types/organization';
 
-export function OrganizationList() {
+export function OrganizationList({ onSelectOrg }: { onSelectOrg?: (orgId: number) => void } = {}) {
     const [organizations, setOrganizations] = useState<OrganizationWithStats[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -178,12 +178,12 @@ export function OrganizationList() {
                     </thead>
                     <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
                         {organizations.map((org) => (
-                            <tr key={org.org_id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                            <tr key={org.org_id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer" onClick={() => onSelectOrg?.(org.org_id)}>
                                 <td className="px-6 py-4 whitespace-nowrap">
                                     <div className="flex items-center gap-3">
                                         <BuildingOfficeIcon className="h-5 w-5 text-gray-400" />
                                         <div>
-                                            <div className="font-medium text-gray-900 dark:text-white">
+                                            <div className="font-medium text-blue-600 dark:text-blue-400 hover:underline">
                                                 {org.name}
                                             </div>
                                             <div className="text-sm text-gray-500 dark:text-gray-400">
@@ -212,7 +212,7 @@ export function OrganizationList() {
                                         {org.is_active ? 'Active' : 'Inactive'}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
+                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm" onClick={(e) => e.stopPropagation()}>
                                     <button
                                         onClick={() => openStreamSubscriptions(org)}
                                         className="text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 mr-3"
