@@ -39,6 +39,27 @@
     }
     .details-content { display: none; }
     .details-content.open { display: block; }
+    .tooltip-wrap { position: relative; display: inline-flex; align-items: center; }
+    .tooltip-box {
+      display: none;
+      position: absolute;
+      left: 1.5rem;
+      top: 50%;
+      transform: translateY(-50%);
+      background: #1f2937;
+      color: #f9fafb;
+      font-size: 0.75rem;
+      line-height: 1.4;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.375rem;
+      width: 220px;
+      z-index: 50;
+      pointer-events: none;
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: normal;
+    }
+    .tooltip-wrap:hover .tooltip-box { display: block; }
   </style>
 </head>
 <body class="flex items-center justify-center min-h-screen p-4">
@@ -201,11 +222,11 @@
                 <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">Why This Article Was Chosen</p>
                 <div class="space-y-4 pl-4 border-l-2 border-gray-200">
                   <div>
-                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Relevance <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800">0.92</span></p>
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Relevance <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800">0.92</span> <span class="tooltip-wrap ml-1"><svg class="h-3.5 w-3.5 text-gray-400 cursor-help" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg><span class="tooltip-box"><strong>Relevance:</strong> How topically matched this article is to the research stream's criteria. Scored 0–1 by AI during pipeline filtering — higher means stronger subject-matter fit.</span></span></p>
                     <p class="leading-relaxed">Directly relevant to general causation disputes in glyphosate-NHL litigation. Provides meta-analytic effect size commonly cited by plaintiff experts.</p>
                   </div>
                   <div>
-                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Salience <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800">0.88</span></p>
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Salience <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800">0.88</span> <span class="tooltip-wrap ml-1"><svg class="h-3.5 w-3.5 text-gray-400 cursor-help" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/></svg><span class="tooltip-box"><strong>Salience:</strong> How much this article stands out as worth a reader's attention. Scored 0–1 by AI based on whether it contains concrete, quantified, or novel findings — independent of topical relevance.</span></span></p>
                     <p class="leading-relaxed">High salience. Frequently referenced in expert depositions and trial testimony across multiple waves of Roundup litigation.</p>
                   </div>
                 </div>
