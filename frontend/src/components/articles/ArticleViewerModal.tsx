@@ -13,7 +13,8 @@ import {
     FunnelIcon,
     BookOpenIcon
 } from '@heroicons/react/24/outline';
-import { ChatBubbleLeftRightIcon, CheckBadgeIcon } from '@heroicons/react/24/solid';
+import { CheckBadgeIcon } from '@heroicons/react/24/solid';
+import IraTriggerButton from '../chat/IraTriggerButton';
 import { documentAnalysisApi } from '../../lib/api/documentAnalysisApi';
 import { articleApi, FullTextContentResponse } from '../../lib/api/articleApi';
 import { reportApi } from '../../lib/api/reportApi';
@@ -436,17 +437,12 @@ export default function ArticleViewerModal({
                 <div className="flex-1 flex overflow-hidden relative">
                     {/* Chat toggle button - fixed to lower left of modal */}
                     {articleChatContext && !isChatOpen && (
-                        <button
-                            type="button"
-                            onClick={() => {
+                        <div className="absolute bottom-6 left-6 z-40">
+                            <IraTriggerButton onClick={() => {
                                 trackEvent('chat_open', { page: 'article_modal', pmid: article.pmid, article_id: article.id });
                                 setIsChatOpen(true);
-                            }}
-                            className="absolute bottom-6 left-6 z-40 p-4 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 transition-all hover:scale-110"
-                            title="Ask Ira"
-                        >
-                            <ChatBubbleLeftRightIcon className="h-6 w-6" />
-                        </button>
+                            }} />
+                        </div>
                     )}
                     {/* Inline Chat Tray */}
                     {articleChatContext && (

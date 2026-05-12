@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { DocumentTextIcon, ChevronDownIcon, ChevronRightIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
+import { DocumentTextIcon, ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
+import IraTriggerButton from '../components/chat/IraTriggerButton';
 
 import { Report, ReportWithArticles, ReportArticle, ReportHighlight } from '../types';
 import { ResearchStream, Category } from '../types';
@@ -787,16 +788,9 @@ export default function ReportsPage() {
             <div className="flex-1 overflow-y-auto p-6 relative">
                 {/* Chat toggle button */}
                 {!isChatOpen && !articleViewerOpen && (
-                    <button
-                        onClick={() => {
-                            trackChatOpen('reports');
-                            setIsChatOpen(true);
-                        }}
-                        className="fixed bottom-6 left-6 z-40 p-4 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 transition-all hover:scale-110"
-                        title="Ask Ira"
-                    >
-                        <ChatBubbleLeftRightIcon className="h-6 w-6" />
-                    </button>
+                    <div className="fixed bottom-6 left-6 z-40">
+                        <IraTriggerButton onClick={() => { trackChatOpen('reports'); setIsChatOpen(true); }} />
+                    </div>
                 )}
 
                 {/* Page Header */}

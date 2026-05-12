@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { XMarkIcon, ChatBubbleLeftRightIcon, PaperAirplaneIcon, PlusIcon, BugAntIcon } from '@heroicons/react/24/solid';
+import { XMarkIcon, PaperAirplaneIcon, PlusIcon, BugAntIcon } from '@heroicons/react/24/solid';
+import IraIcon from './IraIcon';
 
 import { useChatContext } from '../../context/ChatContext';
 import { useAuth } from '../../context/AuthContext';
@@ -469,7 +470,7 @@ export default function ChatTray({
                     {/* Header */}
                     <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                         <div className="flex items-center gap-2">
-                            <ChatBubbleLeftRightIcon className="h-5 w-5 text-blue-600" />
+                            <IraIcon size={20} color="#2563eb" />
                             <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                                 Ira
                             </h3>
@@ -521,10 +522,47 @@ export default function ChatTray({
                     {/* Messages */}
                     <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 dark:bg-gray-900">
                         {messages.length === 0 && (
-                            <div className="text-center text-gray-500 dark:text-gray-400 mt-8">
-                                <ChatBubbleLeftRightIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                                <p className="text-sm">Start a new conversation</p>
-                                <p className="text-xs mt-1 opacity-75">Ask me anything about the application</p>
+                            <div className="flex flex-col">
+                                {/* Greeting */}
+                                <div className="px-5 pt-6 pb-2">
+                                    <div className="flex items-center gap-3 mb-1">
+                                        <div className="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
+                                            <IraIcon size={20} color="white" />
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-semibold text-gray-900 dark:text-white">Hi, I'm Ira.</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400">Your AI-powered intelligent research assistant.</p>
+                                        </div>
+                                    </div>
+                                    <div className="mt-3 bg-white dark:bg-gray-800 rounded-lg px-4 py-3 shadow-sm border border-gray-100 dark:border-gray-700 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                                        I can search and analyze literature across reports, summarize results, and help you make sense of complex data. What are you working on?
+                                    </div>
+                                </div>
+                                {/* Suggested prompts */}
+                                <div className="px-5 pt-4 pb-4">
+                                    <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-2">Try asking</p>
+                                    <div className="flex flex-col gap-2">
+                                        {[
+                                            'Search recent articles on this topic and identify any emerging trends',
+                                            'Draft deposition questions to challenge a plaintiff\'s expert witness on this',
+                                            'Analyze the key data in this article and flag anything statistically notable',
+                                            'Summarize what\'s new here so I can brief my own expert witness',
+                                        ].map((prompt, i) => (
+                                            <button
+                                                key={i}
+                                                type="button"
+                                                onClick={() => {
+                                                    setInput(prompt);
+                                                    inputRef.current?.focus();
+                                                }}
+                                                className="w-full text-left bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 border-l-4 border-l-blue-400 dark:border-l-blue-500 rounded-lg px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 shadow-sm hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2"
+                                            >
+                                                <span>{prompt}</span>
+                                                <svg className="h-4 w-4 text-blue-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
                             </div>
                         )}
 
