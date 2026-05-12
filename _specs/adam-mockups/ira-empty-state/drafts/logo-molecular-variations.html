@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ira — Molecular Network Variations</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #111827; }
+    @font-face {
+      font-family: 'BiomePro';
+      src: url('BiomePro-Regular.otf') format('opentype');
+      font-weight: normal;
+    }
+    .biome { font-family: 'BiomePro', sans-serif; }
+  </style>
+</head>
+<body class="p-10">
+
+  <p class="text-gray-400 text-xs font-semibold uppercase tracking-widest mb-8">Ira — Molecular Network Variations</p>
+
+  <div class="grid grid-cols-3 gap-6">
+
+    <!-- B1: Benzene-ring inspired (hexagonal) -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B1 — Hexagonal Ring</p>
+      <p class="text-gray-500 text-xs">Benzene-inspired hexagon with one node enlarged as the center of gravity. Orderly, geometric, chemistry-coded.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Hex ring edges -->
+          <line x1="22" y1="4"  x2="37" y2="13" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="37" y1="13" x2="37" y2="31" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="37" y1="31" x2="22" y2="40" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="40" x2="7"  y2="31" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="7"  y1="31" x2="7"  y2="13" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="7"  y1="13" x2="22" y2="4"  stroke="#3b82f6" stroke-width="1.5"/>
+          <!-- Alternating double-bond style diagonals -->
+          <line x1="22" y1="4"  x2="22" y2="22" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <line x1="37" y1="31" x2="22" y2="22" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <line x1="7"  y1="13" x2="22" y2="22" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <!-- Nodes -->
+          <circle cx="22" cy="4"  r="2.5" fill="#60a5fa"/>
+          <circle cx="37" cy="13" r="2.5" fill="#60a5fa"/>
+          <circle cx="37" cy="31" r="2.5" fill="#60a5fa"/>
+          <circle cx="22" cy="40" r="2.5" fill="#60a5fa"/>
+          <circle cx="7"  cy="31" r="2.5" fill="#60a5fa"/>
+          <circle cx="7"  cy="13" r="2.5" fill="#60a5fa"/>
+          <!-- Center -->
+          <circle cx="22" cy="22" r="4.5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="4"  x2="37" y2="13" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="37" y1="13" x2="37" y2="31" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="37" y1="31" x2="22" y2="40" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="40" x2="7"  y2="31" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="7"  y1="31" x2="7"  y2="13" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="7"  y1="13" x2="22" y2="4"  stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="4"  x2="22" y2="22" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <line x1="37" y1="31" x2="22" y2="22" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <line x1="7"  y1="13" x2="22" y2="22" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <circle cx="22" cy="4"  r="2.5" fill="#60a5fa"/>
+          <circle cx="37" cy="13" r="2.5" fill="#60a5fa"/>
+          <circle cx="37" cy="31" r="2.5" fill="#60a5fa"/>
+          <circle cx="22" cy="40" r="2.5" fill="#60a5fa"/>
+          <circle cx="7"  cy="31" r="2.5" fill="#60a5fa"/>
+          <circle cx="7"  cy="13" r="2.5" fill="#60a5fa"/>
+          <circle cx="22" cy="22" r="4.5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B2: Asymmetric / organic branching -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B2 — Organic Branching</p>
+      <p class="text-gray-500 text-xs">Irregular, tree-like branching from a central hub. Feels more alive and less mechanical — suggests growing knowledge.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Primary branches -->
+          <line x1="22" y1="22" x2="6"  y2="10" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="22" y1="22" x2="38" y2="14" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="22" y1="22" x2="36" y2="36" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="22" y1="22" x2="10" y2="38" stroke="#3b82f6" stroke-width="1.8"/>
+          <!-- Secondary branches -->
+          <line x1="6"  y1="10" x2="2"  y2="3"  stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="6"  y1="10" x2="14" y2="4"  stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="38" y1="14" x2="42" y2="6"  stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="36" y1="36" x2="42" y2="40" stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="10" y1="38" x2="4"  y2="42" stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="10" y1="38" x2="16" y2="44" stroke="#60a5fa" stroke-width="1.2"/>
+          <!-- Nodes - secondary (small) -->
+          <circle cx="2"  cy="3"  r="1.8" fill="#93c5fd"/>
+          <circle cx="14" cy="4"  r="1.8" fill="#93c5fd"/>
+          <circle cx="42" cy="6"  r="1.8" fill="#93c5fd"/>
+          <circle cx="42" cy="40" r="1.8" fill="#93c5fd"/>
+          <circle cx="4"  cy="42" r="1.8" fill="#93c5fd"/>
+          <circle cx="16" cy="44" r="1.8" fill="#93c5fd"/>
+          <!-- Nodes - primary -->
+          <circle cx="6"  cy="10" r="3" fill="#3b82f6"/>
+          <circle cx="38" cy="14" r="3" fill="#3b82f6"/>
+          <circle cx="36" cy="36" r="3" fill="#3b82f6"/>
+          <circle cx="10" cy="38" r="3" fill="#3b82f6"/>
+          <!-- Center -->
+          <circle cx="22" cy="22" r="5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="22" x2="6"  y2="10" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="22" y1="22" x2="38" y2="14" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="22" y1="22" x2="36" y2="36" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="22" y1="22" x2="10" y2="38" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="6"  y1="10" x2="2"  y2="3"  stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="6"  y1="10" x2="14" y2="4"  stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="38" y1="14" x2="42" y2="6"  stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="36" y1="36" x2="42" y2="40" stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="10" y1="38" x2="4"  y2="42" stroke="#60a5fa" stroke-width="1.2"/>
+          <line x1="10" y1="38" x2="16" y2="44" stroke="#60a5fa" stroke-width="1.2"/>
+          <circle cx="2"  cy="3"  r="1.8" fill="#93c5fd"/>
+          <circle cx="14" cy="4"  r="1.8" fill="#93c5fd"/>
+          <circle cx="42" cy="6"  r="1.8" fill="#93c5fd"/>
+          <circle cx="42" cy="40" r="1.8" fill="#93c5fd"/>
+          <circle cx="4"  cy="42" r="1.8" fill="#93c5fd"/>
+          <circle cx="16" cy="44" r="1.8" fill="#93c5fd"/>
+          <circle cx="6"  cy="10" r="3" fill="#3b82f6"/>
+          <circle cx="38" cy="14" r="3" fill="#3b82f6"/>
+          <circle cx="36" cy="36" r="3" fill="#3b82f6"/>
+          <circle cx="10" cy="38" r="3" fill="#3b82f6"/>
+          <circle cx="22" cy="22" r="5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B3: Three-node simple molecule, bold -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B3 — Minimal 3-Node</p>
+      <p class="text-gray-500 text-xs">Stripped back to just three nodes. Clean enough to read at any size, still unmistakably molecular.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Bonds -->
+          <line x1="22" y1="8"  x2="8"  y2="34" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="22" y1="8"  x2="36" y2="34" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="8"  y1="34" x2="36" y2="34" stroke="#3b82f6" stroke-width="2"/>
+          <!-- Double bond hint -->
+          <line x1="23.5" y1="8"  x2="37.5" y2="34" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <!-- Nodes -->
+          <circle cx="22" cy="8"  r="5.5" fill="#2563eb"/>
+          <circle cx="8"  cy="34" r="4.5" fill="#3b82f6"/>
+          <circle cx="36" cy="34" r="4.5" fill="#3b82f6"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="8"  x2="8"  y2="34" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="22" y1="8"  x2="36" y2="34" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="8"  y1="34" x2="36" y2="34" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="23.5" y1="8"  x2="37.5" y2="34" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <circle cx="22" cy="8"  r="5.5" fill="#2563eb"/>
+          <circle cx="8"  cy="34" r="4.5" fill="#3b82f6"/>
+          <circle cx="36" cy="34" r="4.5" fill="#3b82f6"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B4: Network with gradient / glow -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B4 — Glowing Hub</p>
+      <p class="text-gray-500 text-xs">Same network structure but with a luminous center node and fading outer nodes — hierarchy is clearer, feels more alive.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- Glow halo -->
+          <circle cx="22" cy="22" r="11" fill="url(#glow)"/>
+          <!-- Edges -->
+          <line x1="22" y1="22" x2="5"  y2="12" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="12" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="40" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="12" x2="22" y2="4"  stroke="#60a5fa" stroke-width="1.1"/>
+          <line x1="39" y1="12" x2="22" y2="4"  stroke="#60a5fa" stroke-width="1.1"/>
+          <line x1="5"  y1="12" x2="22" y2="40" stroke="#93c5fd" stroke-width="0.8" stroke-dasharray="2 2"/>
+          <!-- Outer nodes -->
+          <circle cx="5"  cy="12" r="3"   fill="#3b82f6" opacity="0.9"/>
+          <circle cx="39" cy="12" r="3"   fill="#3b82f6" opacity="0.9"/>
+          <circle cx="22" cy="4"  r="2.5" fill="#60a5fa" opacity="0.8"/>
+          <circle cx="22" cy="40" r="2.5" fill="#60a5fa" opacity="0.8"/>
+          <!-- Center node -->
+          <circle cx="22" cy="22" r="5.5" fill="#1d4ed8"/>
+          <circle cx="22" cy="22" r="3.5" fill="#3b82f6"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="glow2" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="22" cy="22" r="11" fill="url(#glow2)"/>
+          <line x1="22" y1="22" x2="5"  y2="12" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="12" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="40" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="12" x2="22" y2="4"  stroke="#60a5fa" stroke-width="1.1"/>
+          <line x1="39" y1="12" x2="22" y2="4"  stroke="#60a5fa" stroke-width="1.1"/>
+          <circle cx="5"  cy="12" r="3"   fill="#3b82f6" opacity="0.9"/>
+          <circle cx="39" cy="12" r="3"   fill="#3b82f6" opacity="0.9"/>
+          <circle cx="22" cy="4"  r="2.5" fill="#60a5fa" opacity="0.8"/>
+          <circle cx="22" cy="40" r="2.5" fill="#60a5fa" opacity="0.8"/>
+          <circle cx="22" cy="22" r="5.5" fill="#1d4ed8"/>
+          <circle cx="22" cy="22" r="3.5" fill="#3b82f6"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B5: Connected ring - partial molecule, open form -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B5 — Open Ring</p>
+      <p class="text-gray-500 text-xs">A partial hexagonal ring — open on one side, giving it motion and direction. Less static than a closed form.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Open ring — 5 of 6 sides -->
+          <line x1="22" y1="4"  x2="38" y2="13" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="38" y1="13" x2="38" y2="31" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="38" y1="31" x2="22" y2="40" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="22" y1="40" x2="6"  y2="31" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="6"  y1="31" x2="6"  y2="13" stroke="#3b82f6" stroke-width="2"/>
+          <!-- Open gap: 6 to 22,4 is missing — replaced with a dashed line suggesting continuation -->
+          <line x1="6"  y1="13" x2="22" y2="4"  stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="3 3"/>
+          <!-- Cross-link from center -->
+          <line x1="22" y1="22" x2="38" y2="13" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <line x1="22" y1="22" x2="6"  y2="31" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <!-- Nodes -->
+          <circle cx="22" cy="4"  r="3"   fill="#60a5fa"/>
+          <circle cx="38" cy="13" r="3"   fill="#3b82f6"/>
+          <circle cx="38" cy="31" r="3"   fill="#3b82f6"/>
+          <circle cx="22" cy="40" r="3"   fill="#3b82f6"/>
+          <circle cx="6"  cy="31" r="3"   fill="#3b82f6"/>
+          <circle cx="6"  cy="13" r="3"   fill="#60a5fa"/>
+          <!-- Center -->
+          <circle cx="22" cy="22" r="4.5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="4"  x2="38" y2="13" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="38" y1="13" x2="38" y2="31" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="38" y1="31" x2="22" y2="40" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="22" y1="40" x2="6"  y2="31" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="6"  y1="31" x2="6"  y2="13" stroke="#3b82f6" stroke-width="2"/>
+          <line x1="6"  y1="13" x2="22" y2="4"  stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="3 3"/>
+          <line x1="22" y1="22" x2="38" y2="13" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <line x1="22" y1="22" x2="6"  y2="31" stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <circle cx="22" cy="4"  r="3"   fill="#60a5fa"/>
+          <circle cx="38" cy="13" r="3"   fill="#3b82f6"/>
+          <circle cx="38" cy="31" r="3"   fill="#3b82f6"/>
+          <circle cx="22" cy="40" r="3"   fill="#3b82f6"/>
+          <circle cx="6"  cy="31" r="3"   fill="#3b82f6"/>
+          <circle cx="6"  cy="13" r="3"   fill="#60a5fa"/>
+          <circle cx="22" cy="22" r="4.5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B6: Two fused rings (like a bicyclic compound) -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B6 — Fused Rings</p>
+      <p class="text-gray-500 text-xs">Two overlapping hexagons sharing an edge — like a bicyclic compound or a Venn diagram. Suggests synthesis, connection between domains.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="52" height="40" viewBox="0 0 52 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Left ring nodes: top=14,2  topright=26,9  bottomright=26,31  bottom=14,38  bottomleft=2,31  topleft=2,9 -->
+          <!-- Right ring nodes: top=38,2  topright=50,9  bottomright=50,31  bottom=38,38  bottomleft=26,31  topleft=26,9 -->
+          <!-- Left ring edges -->
+          <line x1="14" y1="2"  x2="26" y2="9"  stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="26" y1="9"  x2="26" y2="31" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="26" y1="31" x2="14" y2="38" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="14" y1="38" x2="2"  y2="31" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="2"  y1="31" x2="2"  y2="9"  stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="2"  y1="9"  x2="14" y2="2"  stroke="#3b82f6" stroke-width="1.8"/>
+          <!-- Right ring edges (shared edge already drawn) -->
+          <line x1="26" y1="9"  x2="38" y2="2"  stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="38" y1="2"  x2="50" y2="9"  stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="50" y1="9"  x2="50" y2="31" stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="50" y1="31" x2="38" y2="38" stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="38" y1="38" x2="26" y2="31" stroke="#60a5fa" stroke-width="1.8"/>
+          <!-- Left nodes -->
+          <circle cx="14" cy="2"  r="2.5" fill="#3b82f6"/>
+          <circle cx="2"  cy="9"  r="2.5" fill="#3b82f6"/>
+          <circle cx="2"  cy="31" r="2.5" fill="#3b82f6"/>
+          <circle cx="14" cy="38" r="2.5" fill="#3b82f6"/>
+          <!-- Shared nodes (brighter) -->
+          <circle cx="26" cy="9"  r="3.5" fill="#2563eb"/>
+          <circle cx="26" cy="31" r="3.5" fill="#2563eb"/>
+          <!-- Right nodes -->
+          <circle cx="38" cy="2"  r="2.5" fill="#60a5fa"/>
+          <circle cx="50" cy="9"  r="2.5" fill="#60a5fa"/>
+          <circle cx="50" cy="31" r="2.5" fill="#60a5fa"/>
+          <circle cx="38" cy="38" r="2.5" fill="#60a5fa"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="26" height="20" viewBox="0 0 52 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="14" y1="2"  x2="26" y2="9"  stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="26" y1="9"  x2="26" y2="31" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="26" y1="31" x2="14" y2="38" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="14" y1="38" x2="2"  y2="31" stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="2"  y1="31" x2="2"  y2="9"  stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="2"  y1="9"  x2="14" y2="2"  stroke="#3b82f6" stroke-width="1.8"/>
+          <line x1="26" y1="9"  x2="38" y2="2"  stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="38" y1="2"  x2="50" y2="9"  stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="50" y1="9"  x2="50" y2="31" stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="50" y1="31" x2="38" y2="38" stroke="#60a5fa" stroke-width="1.8"/>
+          <line x1="38" y1="38" x2="26" y2="31" stroke="#60a5fa" stroke-width="1.8"/>
+          <circle cx="14" cy="2"  r="2.5" fill="#3b82f6"/>
+          <circle cx="2"  cy="9"  r="2.5" fill="#3b82f6"/>
+          <circle cx="2"  cy="31" r="2.5" fill="#3b82f6"/>
+          <circle cx="14" cy="38" r="2.5" fill="#3b82f6"/>
+          <circle cx="26" cy="9"  r="3.5" fill="#2563eb"/>
+          <circle cx="26" cy="31" r="3.5" fill="#2563eb"/>
+          <circle cx="38" cy="2"  r="2.5" fill="#60a5fa"/>
+          <circle cx="50" cy="9"  r="2.5" fill="#60a5fa"/>
+          <circle cx="50" cy="31" r="2.5" fill="#60a5fa"/>
+          <circle cx="38" cy="38" r="2.5" fill="#60a5fa"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Second row: glowing hub variants, no gradients, different shapes -->
+  <p class="text-gray-400 text-xs font-semibold uppercase tracking-widest mt-10 mb-6">Organic hub variations — flat, no gradients</p>
+
+  <div class="grid grid-cols-3 gap-6">
+
+    <!-- B7: Hub + square nodes -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B7 — Hub + Square Nodes</p>
+      <p class="text-gray-500 text-xs">Same random hub structure but outer nodes are squares. Mixes the organic layout with a data/grid feel.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Edges -->
+          <line x1="22" y1="22" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <!-- Cross-links between outer nodes -->
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <line x1="39" y1="11" x2="40" y2="30" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <!-- Square outer nodes -->
+          <rect x="2"  y="7"  width="6" height="6" fill="#3b82f6"/>
+          <rect x="36" y="8"  width="6" height="6" fill="#3b82f6"/>
+          <rect x="37" y="27" width="6" height="6" fill="#60a5fa"/>
+          <rect x="19" y="38" width="6" height="6" fill="#60a5fa"/>
+          <rect x="1"  y="29" width="6" height="6" fill="#3b82f6"/>
+          <!-- Center circle hub -->
+          <circle cx="22" cy="22" r="5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="22" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <line x1="39" y1="11" x2="40" y2="30" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <rect x="2"  y="7"  width="6" height="6" fill="#3b82f6"/>
+          <rect x="36" y="8"  width="6" height="6" fill="#3b82f6"/>
+          <rect x="37" y="27" width="6" height="6" fill="#60a5fa"/>
+          <rect x="19" y="38" width="6" height="6" fill="#60a5fa"/>
+          <rect x="1"  y="29" width="6" height="6" fill="#3b82f6"/>
+          <circle cx="22" cy="22" r="5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B8: Hub + diamond nodes -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B8 — Hub + Diamond Nodes</p>
+      <p class="text-gray-500 text-xs">Rotated squares as outer nodes. Diamonds feel more precise and jewel-like — sharper than circles, less rigid than squares.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Edges -->
+          <line x1="22" y1="22" x2="6"  y2="8"  stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="38" y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="41" y2="28" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="20" y2="42" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="3"  y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="6"  y1="8"  x2="38" y2="10" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <line x1="3"  y1="30" x2="20" y2="42" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <!-- Diamond outer nodes (rotated squares) -->
+          <polygon points="6,4 9,8 6,12 3,8"    fill="#3b82f6"/>
+          <polygon points="38,6 42,10 38,14 34,10" fill="#3b82f6"/>
+          <polygon points="41,24 45,28 41,32 37,28" fill="#60a5fa"/>
+          <polygon points="20,38 24,42 20,46 16,42" fill="#60a5fa"/>
+          <polygon points="3,26 7,30 3,34 -1,30"  fill="#3b82f6"/>
+          <!-- Center circle -->
+          <circle cx="22" cy="22" r="5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="22" x2="6"  y2="8"  stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="38" y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="41" y2="28" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="20" y2="42" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="3"  y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="6"  y1="8"  x2="38" y2="10" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <line x1="3"  y1="30" x2="20" y2="42" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <polygon points="6,4 9,8 6,12 3,8"    fill="#3b82f6"/>
+          <polygon points="38,6 42,10 38,14 34,10" fill="#3b82f6"/>
+          <polygon points="41,24 45,28 41,32 37,28" fill="#60a5fa"/>
+          <polygon points="20,38 24,42 20,46 16,42" fill="#60a5fa"/>
+          <polygon points="3,26 7,30 3,34 -1,30"  fill="#3b82f6"/>
+          <circle cx="22" cy="22" r="5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B9: Hub with mixed shapes -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B9 — Mixed Node Shapes</p>
+      <p class="text-gray-500 text-xs">Each outer node is a different shape — circle, square, triangle, diamond. Suggests diversity of data types or sources.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Edges -->
+          <line x1="22" y1="22" x2="7"  y2="9"  stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="37" y2="9"  stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="27" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="27" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="7"  y1="9"  x2="37" y2="9"  stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <!-- Circle node -->
+          <circle cx="7" cy="9" r="3.5" fill="#3b82f6"/>
+          <!-- Square node -->
+          <rect x="34" y="6" width="7" height="7" fill="#3b82f6"/>
+          <!-- Triangle node -->
+          <polygon points="40,24 44,31 36,31" fill="#60a5fa"/>
+          <!-- Diamond node -->
+          <polygon points="22,37 26,41 22,45 18,41" fill="#60a5fa"/>
+          <!-- Circle (small) node -->
+          <circle cx="4" cy="27" r="3" fill="#3b82f6"/>
+          <!-- Center: square hub for variety -->
+          <rect x="17" y="17" width="10" height="10" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="22" x2="7"  y2="9"  stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="37" y2="9"  stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="27" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="27" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="7"  y1="9"  x2="37" y2="9"  stroke="#60a5fa" stroke-width="1" opacity="0.4"/>
+          <circle cx="7" cy="9" r="3.5" fill="#3b82f6"/>
+          <rect x="34" y="6" width="7" height="7" fill="#3b82f6"/>
+          <polygon points="40,24 44,31 36,31" fill="#60a5fa"/>
+          <polygon points="22,37 26,41 22,45 18,41" fill="#60a5fa"/>
+          <circle cx="4" cy="27" r="3" fill="#3b82f6"/>
+          <rect x="17" y="17" width="10" height="10" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B10: Hub + hollow/outlined outer nodes -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B10 — Hollow Outer Nodes</p>
+      <p class="text-gray-500 text-xs">Outer nodes are outlined rings instead of filled. Creates a clear visual hierarchy — solid center, lighter periphery.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Edges -->
+          <line x1="22" y1="22" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <!-- Hollow outer nodes -->
+          <circle cx="5"  cy="10" r="3.5" stroke="#3b82f6" stroke-width="1.8" fill="none"/>
+          <circle cx="39" cy="11" r="3.5" stroke="#3b82f6" stroke-width="1.8" fill="none"/>
+          <circle cx="40" cy="30" r="3"   stroke="#60a5fa" stroke-width="1.5" fill="none"/>
+          <circle cx="22" cy="41" r="3"   stroke="#60a5fa" stroke-width="1.5" fill="none"/>
+          <circle cx="4"  cy="32" r="3"   stroke="#3b82f6" stroke-width="1.5" fill="none"/>
+          <!-- Solid center -->
+          <circle cx="22" cy="22" r="5.5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="22" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <circle cx="5"  cy="10" r="3.5" stroke="#3b82f6" stroke-width="1.8" fill="none"/>
+          <circle cx="39" cy="11" r="3.5" stroke="#3b82f6" stroke-width="1.8" fill="none"/>
+          <circle cx="40" cy="30" r="3"   stroke="#60a5fa" stroke-width="1.5" fill="none"/>
+          <circle cx="22" cy="41" r="3"   stroke="#60a5fa" stroke-width="1.5" fill="none"/>
+          <circle cx="4"  cy="32" r="3"   stroke="#3b82f6" stroke-width="1.5" fill="none"/>
+          <circle cx="22" cy="22" r="5.5" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B11: Diamond hub, circle outer nodes -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B11 — Diamond Hub</p>
+      <p class="text-gray-500 text-xs">Flips the script — the center node is a diamond, outer nodes are small circles. The diamond center feels more like a focal point or target.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Edges -->
+          <line x1="22" y1="22" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <line x1="40" y1="30" x2="22" y2="41" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <!-- Outer circle nodes -->
+          <circle cx="5"  cy="10" r="3"   fill="#3b82f6"/>
+          <circle cx="39" cy="11" r="3"   fill="#3b82f6"/>
+          <circle cx="40" cy="30" r="2.5" fill="#60a5fa"/>
+          <circle cx="22" cy="41" r="2.5" fill="#60a5fa"/>
+          <circle cx="4"  cy="32" r="2.5" fill="#3b82f6"/>
+          <!-- Diamond center hub -->
+          <polygon points="22,14 30,22 22,30 14,22" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="22" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="40" y2="30" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="22" y2="41" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <line x1="40" y1="30" x2="22" y2="41" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <circle cx="5"  cy="10" r="3"   fill="#3b82f6"/>
+          <circle cx="39" cy="11" r="3"   fill="#3b82f6"/>
+          <circle cx="40" cy="30" r="2.5" fill="#60a5fa"/>
+          <circle cx="22" cy="41" r="2.5" fill="#60a5fa"/>
+          <circle cx="4"  cy="32" r="2.5" fill="#3b82f6"/>
+          <polygon points="22,14 30,22 22,30 14,22" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+    <!-- B12: Triangle hub, varied outer nodes -->
+    <div class="bg-gray-800 rounded-xl p-6 flex flex-col gap-5">
+      <p class="text-gray-400 text-xs uppercase tracking-widest">B12 — Triangle Hub</p>
+      <p class="text-gray-500 text-xs">Upward-pointing triangle as the center — suggests direction, progress, a finding emerging. More dynamic than a circle or square.</p>
+
+      <div class="flex items-center gap-3">
+        <svg width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Edges from triangle centroid ~22,24 -->
+          <line x1="22" y1="24" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="40" y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="22" y2="42" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <!-- Outer nodes: all circles, varying size -->
+          <circle cx="5"  cy="10" r="3.5" fill="#3b82f6"/>
+          <circle cx="39" cy="11" r="3.5" fill="#3b82f6"/>
+          <circle cx="40" cy="32" r="2.5" fill="#60a5fa"/>
+          <circle cx="22" cy="42" r="2.5" fill="#60a5fa"/>
+          <circle cx="4"  cy="32" r="2.5" fill="#60a5fa"/>
+          <!-- Triangle center hub pointing up -->
+          <polygon points="22,13 31,30 13,30" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-xl font-semibold biome">Ira</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-gray-700 rounded-lg px-3 py-2 w-fit">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="22" y1="24" x2="5"  y2="10" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="39" y2="11" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="40" y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="22" y2="42" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="22" y1="24" x2="4"  y2="32" stroke="#3b82f6" stroke-width="1.5"/>
+          <line x1="5"  y1="10" x2="39" y2="11" stroke="#60a5fa" stroke-width="1" opacity="0.5"/>
+          <circle cx="5"  cy="10" r="3.5" fill="#3b82f6"/>
+          <circle cx="39" cy="11" r="3.5" fill="#3b82f6"/>
+          <circle cx="40" cy="32" r="2.5" fill="#60a5fa"/>
+          <circle cx="22" cy="42" r="2.5" fill="#60a5fa"/>
+          <circle cx="4"  cy="32" r="2.5" fill="#60a5fa"/>
+          <polygon points="22,13 31,30 13,30" fill="#2563eb"/>
+        </svg>
+        <span class="text-white text-sm font-semibold biome">Ira</span>
+        <span class="text-gray-400 text-xs ml-1">← header size</span>
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>
