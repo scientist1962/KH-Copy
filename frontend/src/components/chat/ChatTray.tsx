@@ -552,8 +552,7 @@ export default function ChatTray({
                                                 key={i}
                                                 type="button"
                                                 onClick={() => {
-                                                    setInput(prompt);
-                                                    inputRef.current?.focus();
+                                                    sendMessage(prompt, InteractionType.TEXT_INPUT);
                                                 }}
                                                 className="w-full text-left bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 border-l-4 border-l-blue-400 dark:border-l-blue-500 rounded-lg px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 shadow-sm hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-300 dark:hover:border-blue-600 transition-colors flex items-center justify-between gap-2"
                                             >
